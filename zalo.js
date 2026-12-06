@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const dns = require('dns');
 const fs = require('fs');
+const https = require('https');
 const path = require('path');
 
 const AUTH_URL = 'https://oauth.zaloapp.com/v4/permission';
@@ -85,25 +86,62 @@ async function fetchWithRetry(url, options, attempts) {
   throw lastErr;
 }
 
+// POST via https.request (not fetch): https.request resolves the host
+// through dns.lookup, which is patched above to the working edge.
+// fetch (undici) ignores that patch on Node 20, so it keeps hitting the
+// broken edge and failing with "fetch failed".
+function postTokenRequest(appId, appSecret, code) {
+  return new Promise((resolve, reject) => {
+    const body = new URLSearchParams({ app_id: appId, app_secret: appSecret, code }).toString();
+    const req = https.request(
+      {
+        hostname: 'oauth.zaloapp.com',
+        port: 443,
+        path: '/v4/access_token',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Length': Buffer.byteLength(body),
+        },
+        timeout: 30000,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (c) => (data += c));
+        res.on('end', () => {
+          try {
+            resolve({ status: res.statusCode, data: JSON.parse(data) });
+          } catch {
+            resolve({ status: res.statusCode, data: {} });
+          }
+        });
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error('Token request timed out')));
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
 async function exchangeCode(appId, appSecret, code) {
-  const body = new URLSearchParams({
-    app_id: appId,
-    app_secret: appSecret,
-    code,
-  });
-  // dns.lookup is patched at the top of this file so oauth.zaloapp.com
-  // resolves to the working edge; a plain fetch is enough.
-  const res = await fetchWithRetry(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.access_token) {
-    const msg = data.error_description || data.error_name || data.error || `Zalo trả về lỗi HTTP ${res.status}`;
-    throw new Error('Zalo không cấp được mã đăng nhập: ' + msg);
+  let lastErr = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const { status, data } = await postTokenRequest(appId, appSecret, code);
+      if (status !== 200 || !data.access_token) {
+        const msg = data.error_description || data.error_name || data.error || `Zalo trả về lỗi HTTP ${status}`;
+        throw new Error('Zalo không cấp được mã đăng nhập: ' + msg);
+      }
+      return data.access_token;
+    } catch (e) {
+      lastErr = e;
+      // A Zalo API error (not a network error) must not be retried.
+      if (e.message.startsWith('Zalo không cấp được mã đăng nhập')) throw e;
+      console.error(`zalo token attempt ${i + 1}/3 failed:`, e.message);
+      if (i < 2) await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+    }
   }
-  return data.access_token;
+  throw lastErr;
 }
 
 async function getProfile(accessToken) {
