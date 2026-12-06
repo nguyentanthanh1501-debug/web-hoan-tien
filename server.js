@@ -55,6 +55,11 @@ function apiError(res, status, message) {
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 
+// Zalo domain verification file (Zalo Platform requires this exact URL).
+app.get('/zalo_verifierQyUx1kdH2oupfjuBzBTB8GEt_pdImYrdCpSn.html', (req, res) => {
+  res.type('html').send('QyUx1kdH2oupfjuBzBTB8GEt_pdImYrdCpSn');
+});
+
 app.get('/', asyncHandler(async (req, res) => {
   const s = await settings.getPublicSettings();
   const deals = await db.all(
