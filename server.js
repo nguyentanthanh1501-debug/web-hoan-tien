@@ -155,7 +155,7 @@ app.get('/auth/zalo/callback', asyncHandler(async (req, res) => {
     auth.setSessionCookie(res, token);
     res.redirect('/tai-khoan');
   } catch (e) {
-    console.error('zalo callback error:', e.message);
+    console.error('zalo callback error:', e.message, e.cause ? '| cause: ' + (e.cause.code || e.cause.message) : '');
     return fail('Đăng nhập Zalo thất bại: ' + e.message);
   }
 }));

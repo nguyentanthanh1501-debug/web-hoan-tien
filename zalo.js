@@ -40,17 +40,41 @@ function newState() {
   return crypto.randomBytes(24).toString('hex');
 }
 
+// Fetch with retry: Zalo's API can be slow/unreachable from some networks
+// (Railway -> Zalo took ~8s in a plain curl test), so a single 15s fetch
+// is not enough. Retry network failures up to 3 times with a 30s timeout.
+async function fetchWithRetry(url, options, attempts) {
+  const tries = attempts || 3;
+  let lastErr = null;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(30000),
+      });
+      return res;
+    } catch (e) {
+      lastErr = e;
+      // Only retry network-level failures ("fetch failed"); an HTTP error
+      // response is not an exception and returns normally above.
+      const cause = e.cause ? ' (' + (e.cause.code || e.cause.message) + ')' : '';
+      console.error(`zalo fetch attempt ${i + 1}/${tries} failed:`, e.message + cause);
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+
 async function exchangeCode(appId, appSecret, code) {
   const body = new URLSearchParams({
     app_id: appId,
     app_secret: appSecret,
     code,
   });
-  const res = await fetch(TOKEN_URL, {
+  const res = await fetchWithRetry(TOKEN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body,
-    signal: AbortSignal.timeout(15000),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) {
@@ -64,7 +88,7 @@ async function getProfile(accessToken) {
   const u = new URL(PROFILE_URL);
   u.searchParams.set('access_token', accessToken);
   u.searchParams.set('fields', 'id,name,picture');
-  const res = await fetch(u.toString(), { signal: AbortSignal.timeout(15000) });
+  const res = await fetchWithRetry(u.toString(), {});
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.id) {
     throw new Error('Không đọc được thông tin tài khoản Zalo.');
@@ -82,7 +106,7 @@ async function getProfile(accessToken) {
 async function saveAvatar(zaloId, remoteUrl, avatarsDir) {
   if (!remoteUrl) return null;
   try {
-    const res = await fetch(remoteUrl, { signal: AbortSignal.timeout(15000) });
+    const res = await fetchWithRetry(remoteUrl, {}, 2);
     if (!res.ok) return remoteUrl;
     const buf = Buffer.from(await res.arrayBuffer());
     const fileName = `zalo_${zaloId}.jpg`;
