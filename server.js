@@ -614,7 +614,21 @@ app.use((err, req, res, next) => {
 });
 
 async function main() {
-  await db.init();
+  // Postgres may still be starting when this service boots — retry the
+  // DB init instead of exiting on the first failure.
+  let lastErr;
+  for (let attempt = 1; attempt <= 12; attempt++) {
+    try {
+      await db.init();
+      lastErr = null;
+      break;
+    } catch (e) {
+      lastErr = e;
+      console.error(`Khởi tạo DB lần ${attempt} thất bại, thử lại sau 5s:`, e.message);
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+  if (lastErr) throw lastErr;
   await settings.sweep();
   setInterval(() => settings.sweep(), 5 * 60 * 1000);
   app.listen(PORT, () => {

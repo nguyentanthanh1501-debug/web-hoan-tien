@@ -6,10 +6,15 @@ const { Pool } = require('pg');
 let pool;
 
 if (process.env.DATABASE_URL) {
+  const url = process.env.DATABASE_URL;
+  // Railway injects the INTERNAL Postgres URL (postgres.railway.internal)
+  // for services in the same project — that endpoint has NO SSL, and
+  // forcing SSL makes the connection fail and the app crash on boot.
+  // Only the PUBLIC TCP-proxy URL (*.proxy.rlwy.net) needs SSL.
+  const needsSsl = /proxy\.rlwy\.net|railway\.app/i.test(url);
   pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    // Railway Postgres requires SSL.
-    ssl: { rejectUnauthorized: false },
+    connectionString: url,
+    ssl: needsSsl ? { rejectUnauthorized: false } : false,
     max: 10,
   });
 } else {
