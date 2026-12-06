@@ -55,6 +55,49 @@ function apiError(res, status, message) {
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 
+// Diagnostic: test outbound connectivity to Zalo's API from this server.
+// Returns which step fails, so a "fetch failed" login can be diagnosed.
+app.get('/api/diag-zalo', asyncHandler(async (req, res) => {
+  const out = { node: process.version, time: new Date().toISOString(), checks: {} };
+  const check = async (name, fn) => {
+    const t0 = Date.now();
+    try {
+      const r = await fn();
+      out.checks[name] = { ok: true, ms: Date.now() - t0, detail: r };
+    } catch (e) {
+      out.checks[name] = {
+        ok: false,
+        ms: Date.now() - t0,
+        error: e.message,
+        cause: e.cause ? (e.cause.code || e.cause.message) : null,
+      };
+    }
+  };
+  await check('dns_oauth', async () => {
+    const dns = require('dns').promises;
+    const a = await dns.lookup('oauth.zaloapp.com');
+    return a.address + ' (family ' + a.family + ')';
+  });
+  await check('token_endpoint', async () => {
+    const r = await fetch('https://oauth.zaloapp.com/v4/access_token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'app_id=x&app_secret=y&code=z',
+      signal: AbortSignal.timeout(20000),
+    });
+    const t = await r.text();
+    return 'HTTP ' + r.status + ' ' + t.slice(0, 120);
+  });
+  await check('graph_endpoint', async () => {
+    const r = await fetch('https://graph.zalo.me/v2.0/me?access_token=x&fields=id,name', {
+      signal: AbortSignal.timeout(20000),
+    });
+    const t = await r.text();
+    return 'HTTP ' + r.status + ' ' + t.slice(0, 120);
+  });
+  res.json(out);
+}));
+
 // Zalo domain verification file (Zalo Platform requires this exact URL).
 app.get('/zalo_verifierQyUx1kdH2oupfjuBzBTB8GEt_pdlmYrdCpSn.html', (req, res) => {
   res.type('html').send(`<!DOCTYPE html>
