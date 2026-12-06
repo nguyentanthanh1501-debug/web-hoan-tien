@@ -56,8 +56,19 @@ function apiError(res, status, message) {
 app.get('/health', (req, res) => res.json({ ok: true }));
 
 // Zalo domain verification file (Zalo Platform requires this exact URL).
-app.get('/zalo_verifierQyUx1kdH2oupfjuBzBTB8GEt_pdImYrdCpSn.html', (req, res) => {
-  res.type('html').send('QyUx1kdH2oupfjuBzBTB8GEt_pdImYrdCpSn');
+app.get('/zalo_verifierQyUx1kdH2oupfjuBzBTB8GEt_pdlmYrdCpSn.html', (req, res) => {
+  res.type('html').send(`<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta property="zalo-platform-site-verification" content="QyUx1kdH2oupfjuBzBTB8GEt_pdlmYrdCpSn" />
+</head>
+
+<body>
+There Is No Limit To What You Can Accomplish Using Zalo!
+</body>
+
+</html>`);
 });
 
 app.get('/', asyncHandler(async (req, res) => {

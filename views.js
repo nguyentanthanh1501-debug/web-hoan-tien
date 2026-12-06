@@ -110,7 +110,7 @@ function layout({ title, user, body, settings }) {
     : `<a href="/dang-nhap">Đăng nhập</a><a class="btn small" href="/dang-nhap" style="color:#fff">Đăng ký</a>`;
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="zalo-platform-site-verification" content="QyUx1kdH2oupfjuBzBTB8GEt_pdImYrdCpSn" />
+<meta name="zalo-platform-site-verification" content="QyUx1kdH2oupfjuBzBTB8GEt_pdlmYrdCpSn" />
 <title>${esc(title)} — Hoàn Tiền Shopee</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
