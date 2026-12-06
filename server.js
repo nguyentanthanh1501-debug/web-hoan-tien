@@ -1,0 +1,629 @@
+// server.js — Web Hoàn Tiền Shopee (standalone, Railway-ready).
+const path = require('path');
+const express = require('express');
+const db = require('./db');
+const settings = require('./settings');
+const auth = require('./auth');
+const shopee = require('./shopee');
+const zalo = require('./zalo');
+const views = require('./views');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const AVATARS_DIR = path.join(__dirname, 'public', 'avatars');
+
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use('/avatars', express.static(AVATARS_DIR, { maxAge: '7d' }));
+
+function parseCookies(req) {
+  const out = {};
+  const h = req.headers.cookie || '';
+  h.split(';').forEach((p) => {
+    const i = p.indexOf('=');
+    if (i > -1) {
+      try {
+        out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim());
+      } catch {
+        out[p.slice(0, i).trim()] = p.slice(i + 1).trim();
+      }
+    }
+  });
+  return out;
+}
+
+// Load the signed-in member (if any) on every request.
+app.use(async (req, res, next) => {
+  try {
+    const cookies = parseCookies(req);
+    req.user = await auth.getUserByToken(cookies[auth.SESSION_COOKIE]);
+  } catch {
+    req.user = null;
+  }
+  next();
+});
+
+const asyncHandler = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(next);
+
+function apiError(res, status, message) {
+  return res.status(status).json({ ok: false, error: message });
+}
+
+// ---------- Public pages ----------
+
+app.get('/health', (req, res) => res.json({ ok: true }));
+
+app.get('/', asyncHandler(async (req, res) => {
+  const s = await settings.getPublicSettings();
+  const deals = await db.all(
+    "SELECT * FROM deals WHERE active = TRUE ORDER BY created_at DESC"
+  );
+  res.send(views.homePage({ settings: s, deals, user: req.user }));
+}));
+
+app.get('/dang-nhap', asyncHandler(async (req, res) => {
+  if (req.user) return res.redirect('/tai-khoan');
+  const s = await settings.getPublicSettings();
+  const tab = ['zalo', 'register', 'login'].includes(req.query.tab) ? req.query.tab : 'zalo';
+  res.send(views.authPage({ settings: s, tab, error: req.query.error || '', msg: req.query.msg || '' }));
+}));
+
+app.get('/dang-xuat', asyncHandler(async (req, res) => {
+  const cookies = parseCookies(req);
+  await auth.destroySession(cookies[auth.SESSION_COOKIE]);
+  auth.clearSessionCookie(res);
+  res.redirect('/');
+}));
+
+// ---------- Zalo OAuth ----------
+
+app.get('/auth/zalo', asyncHandler(async (req, res) => {
+  const s = await settings.getSettings();
+  if (!s.zalo_app_id || !s.zalo_app_secret) {
+    return res.redirect('/dang-nhap?tab=zalo&error=' + encodeURIComponent('Đăng nhập bằng Zalo chưa được bật. Quản trị viên cần nhập App Secret trong mục Cài đặt.'));
+  }
+  const redirectUri = zalo.getCallbackUrl(req);
+  const state = zalo.newState();
+  await db.query(
+    'INSERT INTO zalo_states (state, redirect_uri) VALUES ($1, $2)',
+    [state, redirectUri]
+  );
+  // Clean up states older than 30 minutes.
+  await db.query('DELETE FROM zalo_states WHERE created_at < $1', [
+    new Date(Date.now() - 30 * 60000),
+  ]).catch(() => {});
+  res.redirect(zalo.buildAuthUrl(s.zalo_app_id, redirectUri, state));
+}));
+
+app.get('/auth/zalo/callback', asyncHandler(async (req, res) => {
+  const { code, state } = req.query;
+  const fail = (msg) => res.redirect('/dang-nhap?tab=zalo&error=' + encodeURIComponent(msg));
+  if (!code || !state) return fail('Zalo không trả về mã đăng nhập.');
+  const saved = await db.one('SELECT * FROM zalo_states WHERE state = $1', [state]);
+  if (!saved) return fail('Phiên đăng nhập Zalo đã hết hạn. Bạn bấm đăng nhập lại nhé.');
+  // Consume the state exactly once.
+  await db.query('DELETE FROM zalo_states WHERE state = $1', [state]);
+  const ageMin = (Date.now() - new Date(saved.created_at).getTime()) / 60000;
+  if (ageMin > 30) return fail('Phiên đăng nhập Zalo đã hết hạn. Bạn bấm đăng nhập lại nhé.');
+  try {
+    const s = await settings.getSettings();
+    const accessToken = await zalo.exchangeCode(s.zalo_app_id, s.zalo_app_secret, code);
+    const profile = await zalo.getProfile(accessToken);
+    const avatarUrl = await zalo.saveAvatar(profile.id, profile.avatar, AVATARS_DIR);
+
+    let user = await db.one('SELECT * FROM users WHERE zalo_id = $1', [profile.id]);
+    if (user) {
+      user = await db.one(
+        'UPDATE users SET name = $1, avatar_url = $2 WHERE id = $3 RETURNING *',
+        [profile.name, avatarUrl || user.avatar_url, user.id]
+      );
+    } else {
+      // A member that logged in with Zalo before (legacy) may already exist
+      // by phone — link the Zalo id to that account when possible.
+      user = await db.one(
+        `INSERT INTO users (name, zalo_id, avatar_url)
+         VALUES ($1, $2, $3) RETURNING *`,
+        [profile.name, profile.id, avatarUrl]
+      );
+      // First account ever registered becomes the admin.
+      const count = await db.one('SELECT COUNT(*)::int AS c FROM users');
+      if (count.c === 1) {
+        await db.query('UPDATE users SET is_admin = TRUE WHERE id = $1', [user.id]);
+        user.is_admin = true;
+      }
+    }
+    if (!user.is_active) return fail('Tài khoản của bạn đang bị khóa. Bạn liên hệ admin nhé.');
+    const token = await auth.createSession(user.id);
+    auth.setSessionCookie(res, token);
+    res.redirect('/tai-khoan');
+  } catch (e) {
+    console.error('zalo callback error:', e.message);
+    return fail('Đăng nhập Zalo thất bại: ' + e.message);
+  }
+}));
+
+// ---------- Member account page ----------
+
+app.get('/tai-khoan', asyncHandler(async (req, res) => {
+  if (!req.user) return res.redirect('/dang-nhap');
+  await settings.sweep();
+  const s = await settings.getPublicSettings();
+  const tab = req.query.tab || 'deal';
+  const user = req.user;
+  const wallet = await settings.getWallet(user.id);
+  const deals = await db.all(
+    "SELECT * FROM deals WHERE active = TRUE ORDER BY created_at DESC"
+  );
+  const orders = await db.all(
+    `SELECT o.*, d.title AS deal_title FROM orders o
+     LEFT JOIN deals d ON d.id = o.deal_id
+     WHERE o.user_id = $1 ORDER BY o.created_at DESC`,
+    [user.id]
+  );
+  const withdrawals = await db.all(
+    'SELECT * FROM withdrawals WHERE user_id = $1 ORDER BY created_at DESC',
+    [user.id]
+  );
+  let admin = null;
+  if (user.is_admin && tab === 'quantri') {
+    const ofilter = ['pending', 'approved', 'rejected', 'all'].includes(req.query.ofilter)
+      ? req.query.ofilter : 'pending';
+    const orderWhere =
+      ofilter === 'pending' ? "WHERE o.status = 'pending'"
+      : ofilter === 'approved' ? "WHERE o.status IN ('holding','available')"
+      : ofilter === 'rejected' ? "WHERE o.status = 'rejected'"
+      : '';
+    const stats = await (async () => {
+      const q = async (sql) => {
+        const r = await db.one(sql);
+        return Number(Object.values(r)[0] || 0);
+      };
+      return {
+        member_count: await q('SELECT COUNT(*)::bigint AS c FROM users'),
+        pending_orders: await q("SELECT COUNT(*)::bigint AS c FROM orders WHERE status = 'pending'"),
+        total_clicks: await q('SELECT COALESCE(SUM(clicks),0)::bigint AS c FROM deals'),
+        pending_withdrawals: await q("SELECT COALESCE(SUM(amount),0)::bigint AS c FROM withdrawals WHERE status = 'pending'"),
+        total_approved: await q("SELECT COALESCE(SUM(cashback),0)::bigint AS c FROM orders WHERE status IN ('holding','available')"),
+        total_paid: await q("SELECT COALESCE(SUM(amount),0)::bigint AS c FROM withdrawals WHERE status = 'paid'"),
+      };
+    })();
+    const adminOrders = await db.all(
+      `SELECT o.*, u.name AS user_name, u.phone AS user_phone FROM orders o
+       JOIN users u ON u.id = o.user_id ${orderWhere}
+       ORDER BY o.created_at DESC LIMIT 200`
+    );
+    const adminWithdrawals = await db.all(
+      `SELECT w.*, u.name AS user_name, u.phone AS user_phone FROM withdrawals w
+       JOIN users u ON u.id = w.user_id
+       ORDER BY w.created_at DESC LIMIT 200`
+    );
+    const adminDeals = await db.all('SELECT * FROM deals ORDER BY created_at DESC');
+    const adminUsersRaw = await db.all(
+      'SELECT id, name, phone, avatar_url, zalo_id, is_admin, is_active, created_at FROM users ORDER BY created_at ASC'
+    );
+    const userSums = await db.all(
+      `SELECT user_id,
+         COALESCE(SUM(CASE WHEN status = 'pending' THEN cashback ELSE 0 END),0)::bigint AS pending,
+         COALESCE(SUM(CASE WHEN status = 'holding' AND available_at > now() THEN cashback ELSE 0 END),0)::bigint AS holding,
+         COALESCE(SUM(CASE WHEN status = 'available' OR (status = 'holding' AND available_at <= now()) THEN cashback ELSE 0 END),0)::bigint AS matured
+       FROM orders GROUP BY user_id`
+    );
+    const sumsByUser = Object.fromEntries(userSums.map((r) => [r.user_id, r]));
+    const adminUsers = adminUsersRaw.map((u) => ({
+      ...u,
+      pending: Number((sumsByUser[u.id] || {}).pending || 0),
+      holding: Number((sumsByUser[u.id] || {}).holding || 0),
+      matured: Number((sumsByUser[u.id] || {}).matured || 0),
+    }));
+    admin = {
+      stats,
+      orders: adminOrders,
+      withdrawals: adminWithdrawals,
+      deals: adminDeals,
+      users: adminUsers,
+      ofilter,
+      callback_url: zalo.getCallbackUrl(req),
+    };
+  }
+  res.send(views.accountPage({ user, settings: s, wallet, tab, orders, withdrawals, deals, admin }));
+}));
+
+// ---------- JSON API ----------
+
+app.get('/api/site-info', asyncHandler(async (req, res) => {
+  const s = await settings.getPublicSettings();
+  const deals = await db.all(
+    "SELECT * FROM deals WHERE active = TRUE ORDER BY created_at DESC"
+  );
+  res.json({ ok: true, ...s, deals });
+}));
+
+app.post('/api/convert', asyncHandler(async (req, res) => {
+  const s = await settings.getSettings();
+  try {
+    const out = await shopee.convertShopeeLink(req.body.url, s.affiliate_id || 'an_17332580339');
+    res.json({ ok: true, ...out });
+  } catch (e) {
+    res.json({ ok: false, error: e.message });
+  }
+}));
+
+app.post('/api/track-click', asyncHandler(async (req, res) => {
+  const deal = await db.one('SELECT * FROM deals WHERE id = $1 AND active = TRUE', [Number(req.body.deal_id)]);
+  if (!deal) return apiError(res, 404, 'Deal không còn nữa.');
+  await db.query('UPDATE deals SET clicks = clicks + 1 WHERE id = $1', [deal.id]);
+  res.json({ ok: true, affiliate_url: deal.affiliate_url });
+}));
+
+app.post('/api/register', asyncHandler(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const phone = auth.normalizePhone(req.body.phone);
+  const password = String(req.body.password || '');
+  if (name.length < 2) return apiError(res, 400, 'Bạn nhập tên của mình nhé.');
+  if (!/^\d{9,12}$/.test(phone)) return apiError(res, 400, 'Số điện thoại chưa đúng (tối thiểu 9 số).');
+  if (password.length < 6) return apiError(res, 400, 'Mật khẩu tối thiểu 6 ký tự.');
+  const existing = await db.one('SELECT id FROM users WHERE phone = $1', [phone]);
+  if (existing) return apiError(res, 400, 'Số điện thoại này đã đăng ký rồi. Bạn đăng nhập nhé.');
+  const count = await db.one('SELECT COUNT(*)::int AS c FROM users');
+  const isAdmin = count.c === 0;
+  const user = await db.one(
+    'INSERT INTO users (name, phone, password_hash, is_admin) VALUES ($1, $2, $3, $4) RETURNING *',
+    [name, phone, auth.hashPassword(password), isAdmin]
+  );
+  const token = await auth.createSession(user.id);
+  auth.setSessionCookie(res, token);
+  res.json({ ok: true, user: auth.publicUser(user) });
+}));
+
+app.post('/api/login', asyncHandler(async (req, res) => {
+  const phone = auth.normalizePhone(req.body.phone);
+  const password = String(req.body.password || '');
+  const user = await db.one('SELECT * FROM users WHERE phone = $1', [phone]);
+  if (!user) return apiError(res, 400, 'Số điện thoại hoặc mật khẩu chưa đúng.');
+  if (!user.is_active) return apiError(res, 403, 'Tài khoản của bạn đang bị khóa. Bạn liên hệ admin nhé.');
+  if (!auth.verifyPassword(password, user.password_hash)) {
+    return apiError(res, 400, 'Số điện thoại hoặc mật khẩu chưa đúng.');
+  }
+  const token = await auth.createSession(user.id);
+  auth.setSessionCookie(res, token);
+  res.json({ ok: true, user: auth.publicUser(user) });
+}));
+
+// Legacy Zalo sign-in (type display name + phone, no password) — kept for
+// accounts created before real Zalo OAuth existed.
+app.post('/api/zalo-legacy', asyncHandler(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const phone = auth.normalizePhone(req.body.phone);
+  if (name.length < 2) return apiError(res, 400, 'Bạn nhập tên hiển thị trên Zalo nhé.');
+  if (!/^\d{9,12}$/.test(phone)) return apiError(res, 400, 'Số điện thoại chưa đúng (tối thiểu 9 số).');
+  let user = await db.one('SELECT * FROM users WHERE phone = $1', [phone]);
+  if (!user) {
+    const count = await db.one('SELECT COUNT(*)::int AS c FROM users');
+    user = await db.one(
+      'INSERT INTO users (name, phone, is_admin) VALUES ($1, $2, $3) RETURNING *',
+      [name, phone, count.c === 0]
+    );
+  }
+  if (!user.is_active) return apiError(res, 403, 'Tài khoản của bạn đang bị khóa. Bạn liên hệ admin nhé.');
+  const token = await auth.createSession(user.id);
+  auth.setSessionCookie(res, token);
+  res.json({ ok: true, user: auth.publicUser(user) });
+}));
+
+app.get('/api/me', auth.requireAuth, (req, res) => {
+  res.json({ ok: true, user: auth.publicUser(req.user) });
+});
+
+app.get('/api/wallet', auth.requireAuth, asyncHandler(async (req, res) => {
+  await settings.sweep();
+  const wallet = await settings.getWallet(req.user.id);
+  res.json({ ok: true, wallet });
+}));
+
+app.get('/api/orders', auth.requireAuth, asyncHandler(async (req, res) => {
+  await settings.sweep();
+  const orders = await db.all(
+    `SELECT o.*, d.title AS deal_title FROM orders o
+     LEFT JOIN deals d ON d.id = o.deal_id
+     WHERE o.user_id = $1 ORDER BY o.created_at DESC`,
+    [req.user.id]
+  );
+  res.json({ ok: true, orders });
+}));
+
+app.post('/api/orders', auth.requireAuth, asyncHandler(async (req, res) => {
+  const orderCode = String(req.body.order_code || '').trim().toUpperCase();
+  const total = Math.floor(Number(req.body.total));
+  if (!orderCode) return apiError(res, 400, 'Bạn nhập mã đơn hàng Shopee nhé.');
+  if (!Number.isFinite(total) || total < 1000) {
+    return apiError(res, 400, 'Tổng tiền đơn chưa đúng (tối thiểu 1.000đ).');
+  }
+  const s = await settings.getSettings();
+  let rate = settings.num(s.default_cashback_percent, 5);
+  let dealId = null;
+  if (req.body.deal_id) {
+    const deal = await db.one('SELECT * FROM deals WHERE id = $1 AND active = TRUE', [Number(req.body.deal_id)]);
+    if (!deal) return apiError(res, 400, 'Deal này không còn nữa.');
+    if (deal.cashback_percent != null) rate = Number(deal.cashback_percent);
+    dealId = deal.id;
+  }
+  const cashback = Math.round((total * rate) / 100);
+  const order = await db.one(
+    `INSERT INTO orders (user_id, order_code, total, cashback, deal_id)
+     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+    [req.user.id, orderCode, total, cashback, dealId]
+  );
+  res.json({ ok: true, order });
+}));
+
+app.get('/api/withdrawals', auth.requireAuth, asyncHandler(async (req, res) => {
+  const rows = await db.all(
+    'SELECT * FROM withdrawals WHERE user_id = $1 ORDER BY created_at DESC',
+    [req.user.id]
+  );
+  res.json({ ok: true, withdrawals: rows });
+}));
+
+app.post('/api/withdrawals', auth.requireAuth, asyncHandler(async (req, res) => {
+  const s = await settings.getSettings();
+  const minW = settings.num(s.min_withdrawal, 20000);
+  const amount = Math.floor(Number(req.body.amount));
+  const method = String(req.body.method || '');
+  const accountName = String(req.body.account_name || '').trim();
+  const accountNumber = String(req.body.account_number || '').trim();
+  const bankName = String(req.body.bank_name || '').trim();
+  if (!Number.isFinite(amount) || amount < minW) {
+    return apiError(res, 400, `Số tiền rút tối thiểu là ${minW.toLocaleString('vi-VN')}đ.`);
+  }
+  if (!['bank', 'momo', 'zalopay'].includes(method)) {
+    return apiError(res, 400, 'Bạn chọn cách nhận tiền nhé.');
+  }
+  if (!accountName || !accountNumber) {
+    return apiError(res, 400, 'Bạn nhập tên chủ tài khoản và số tài khoản / SĐT ví nhé.');
+  }
+  if (method === 'bank' && !bankName) {
+    return apiError(res, 400, 'Bạn nhập tên ngân hàng nhé.');
+  }
+  await settings.sweep();
+  const wallet = await settings.getWallet(req.user.id);
+  if (amount > wallet.available) {
+    return apiError(res, 400, `Số dư khả dụng của bạn chỉ còn ${wallet.available.toLocaleString('vi-VN')}đ.`);
+  }
+  const wd = await db.one(
+    `INSERT INTO withdrawals (user_id, amount, method, account_name, account_number, bank_name)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [req.user.id, amount, method, accountName, accountNumber, bankName]
+  );
+  res.json({ ok: true, withdrawal: wd });
+}));
+
+app.post('/api/profile', auth.requireAuth, asyncHandler(async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const phone = auth.normalizePhone(req.body.phone);
+  if (name.length < 2) return apiError(res, 400, 'Bạn nhập tên của mình nhé.');
+  if (phone && !/^\d{9,12}$/.test(phone)) {
+    return apiError(res, 400, 'Số điện thoại chưa đúng (tối thiểu 9 số).');
+  }
+  if (phone) {
+    const clash = await db.one(
+      'SELECT id FROM users WHERE phone = $1 AND id <> $2',
+      [phone, req.user.id]
+    );
+    if (clash) return apiError(res, 400, 'Số điện thoại này đã dùng cho tài khoản khác.');
+  }
+  const user = await db.one(
+    'UPDATE users SET name = $1, phone = $2 WHERE id = $3 RETURNING *',
+    [name, phone || null, req.user.id]
+  );
+  res.json({ ok: true, user: auth.publicUser(user) });
+}));
+
+app.post('/api/change-password', auth.requireAuth, asyncHandler(async (req, res) => {
+  const current = String(req.body.current || '');
+  const next = String(req.body.next || '');
+  if (!auth.verifyPassword(current, req.user.password_hash)) {
+    return apiError(res, 400, 'Mật khẩu hiện tại chưa đúng.');
+  }
+  if (next.length < 6) return apiError(res, 400, 'Mật khẩu mới tối thiểu 6 ký tự.');
+  await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [
+    auth.hashPassword(next),
+    req.user.id,
+  ]);
+  res.json({ ok: true });
+}));
+
+// ---------- Admin API ----------
+
+app.get('/api/admin/stats', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const q = async (sql) => {
+    const r = await db.one(sql);
+    return Number(Object.values(r)[0] || 0);
+  };
+  const stats = {
+    member_count: await q('SELECT COUNT(*)::bigint AS c FROM users'),
+    pending_orders: await q("SELECT COUNT(*)::bigint AS c FROM orders WHERE status = 'pending'"),
+    total_clicks: await q('SELECT COALESCE(SUM(clicks),0)::bigint AS c FROM deals'),
+    pending_withdrawals: await q("SELECT COALESCE(SUM(amount),0)::bigint AS c FROM withdrawals WHERE status = 'pending'"),
+    total_approved: await q("SELECT COALESCE(SUM(cashback),0)::bigint AS c FROM orders WHERE status IN ('holding','available')"),
+    total_paid: await q("SELECT COALESCE(SUM(amount),0)::bigint AS c FROM withdrawals WHERE status = 'paid'"),
+  };
+  res.json({ ok: true, stats });
+}));
+
+app.get('/api/admin/orders', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const filter = req.query.filter || 'pending';
+  const where =
+    filter === 'approved' ? "WHERE o.status IN ('holding','available')"
+    : filter === 'rejected' ? "WHERE o.status = 'rejected'"
+    : filter === 'all' ? ''
+    : "WHERE o.status = 'pending'";
+  const rows = await db.all(
+    `SELECT o.*, u.name AS user_name, u.phone AS user_phone FROM orders o
+     JOIN users u ON u.id = o.user_id ${where} ORDER BY o.created_at DESC LIMIT 200`
+  );
+  res.json({ ok: true, orders: rows });
+}));
+
+app.post('/api/admin/decide-order', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const id = Number(req.body.id);
+  const approve = req.body.approve === true;
+  const reason = String(req.body.reason || '').trim();
+  const order = await db.one('SELECT * FROM orders WHERE id = $1', [id]);
+  if (!order) return apiError(res, 404, 'Không tìm thấy đơn này.');
+  if (order.status !== 'pending') return apiError(res, 400, 'Đơn này đã được xử lý rồi.');
+  if (approve) {
+    const s = await settings.getSettings();
+    const holdDays = settings.num(s.hold_days, 15);
+    const availableAt = new Date(Date.now() + holdDays * 86400000);
+    await db.query(
+      "UPDATE orders SET status = 'holding', approved_at = now(), available_at = $2 WHERE id = $1",
+      [id, availableAt]
+    );
+  } else {
+    await db.query(
+      "UPDATE orders SET status = 'rejected', reject_reason = $2 WHERE id = $1",
+      [id, reason || 'Không hợp lệ']
+    );
+  }
+  res.json({ ok: true });
+}));
+
+app.get('/api/admin/withdrawals', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const rows = await db.all(
+    `SELECT w.*, u.name AS user_name, u.phone AS user_phone FROM withdrawals w
+     JOIN users u ON u.id = w.user_id ORDER BY w.created_at DESC LIMIT 200`
+  );
+  res.json({ ok: true, withdrawals: rows });
+}));
+
+app.post('/api/admin/decide-withdrawal', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const id = Number(req.body.id);
+  const paid = req.body.paid === true;
+  const note = String(req.body.note || '').trim();
+  const wd = await db.one('SELECT * FROM withdrawals WHERE id = $1', [id]);
+  if (!wd) return apiError(res, 404, 'Không tìm thấy yêu cầu này.');
+  if (wd.status !== 'pending') return apiError(res, 400, 'Yêu cầu này đã được xử lý rồi.');
+  await db.query(
+    "UPDATE withdrawals SET status = $2, note = $3, processed_at = now() WHERE id = $1",
+    [id, paid ? 'paid' : 'rejected', note || null]
+  );
+  res.json({ ok: true });
+}));
+
+app.post('/api/admin/deals', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const title = String(req.body.title || '').trim();
+  const shopeeUrl = String(req.body.shopee_url || '').trim();
+  const imageUrl = String(req.body.image_url || '').trim();
+  const rate = req.body.cashback_percent === null || req.body.cashback_percent === '' || req.body.cashback_percent === undefined
+    ? null : Number(req.body.cashback_percent);
+  if (!title) return apiError(res, 400, 'Bạn nhập tiêu đề deal nhé.');
+  const s = await settings.getSettings();
+  let affiliateUrl = String(req.body.affiliate_url || '').trim();
+  if (!affiliateUrl) {
+    try {
+      affiliateUrl = (await shopee.convertShopeeLink(shopeeUrl, s.affiliate_id || 'an_17332580339')).affiliate_url;
+    } catch (e) {
+      return apiError(res, 400, e.message);
+    }
+  }
+  const deal = await db.one(
+    `INSERT INTO deals (title, shopee_url, affiliate_url, image_url, cashback_percent)
+     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+    [title, shopeeUrl, affiliateUrl, imageUrl, rate]
+  );
+  res.json({ ok: true, deal });
+}));
+
+app.post('/api/admin/delete-deal', auth.requireAdmin, asyncHandler(async (req, res) => {
+  await db.query('DELETE FROM deals WHERE id = $1', [Number(req.body.id)]);
+  res.json({ ok: true });
+}));
+
+app.get('/api/admin/users', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const users = await db.all(
+    'SELECT id, name, phone, avatar_url, zalo_id, is_admin, is_active, created_at FROM users ORDER BY created_at ASC'
+  );
+  const sums = await db.all(
+    `SELECT user_id,
+       COALESCE(SUM(CASE WHEN status = 'pending' THEN cashback ELSE 0 END),0)::bigint AS pending,
+       COALESCE(SUM(CASE WHEN status = 'holding' AND available_at > now() THEN cashback ELSE 0 END),0)::bigint AS holding,
+       COALESCE(SUM(CASE WHEN status = 'available' OR (status = 'holding' AND available_at <= now()) THEN cashback ELSE 0 END),0)::bigint AS matured
+     FROM orders GROUP BY user_id`
+  );
+  const byUser = Object.fromEntries(sums.map((r) => [r.user_id, r]));
+  res.json({
+    ok: true,
+    users: users.map((u) => ({
+      ...u,
+      pending: Number((byUser[u.id] || {}).pending || 0),
+      holding: Number((byUser[u.id] || {}).holding || 0),
+      matured: Number((byUser[u.id] || {}).matured || 0),
+    })),
+  });
+}));
+
+app.post('/api/admin/set-user-active', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const id = Number(req.body.id);
+  const active = req.body.active === true;
+  const target = await db.one('SELECT * FROM users WHERE id = $1', [id]);
+  if (!target) return apiError(res, 404, 'Không tìm thấy thành viên này.');
+  if (target.is_admin && !active) return apiError(res, 400, 'Không khóa được tài khoản quản trị.');
+  await db.query('UPDATE users SET is_active = $2 WHERE id = $1', [id, active]);
+  res.json({ ok: true });
+}));
+
+app.get('/api/admin/settings', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const s = await settings.getPublicSettings();
+  res.json({ ok: true, settings: s, callback_url: zalo.getCallbackUrl(req) });
+}));
+
+app.post('/api/admin/settings', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const allowed = [
+    'default_cashback_percent',
+    'min_withdrawal',
+    'hold_days',
+    'affiliate_id',
+    'tutorial_video_url',
+    'auto_approve_enabled',
+    'auto_approve_days',
+    'zalo_app_id',
+  ];
+  for (const key of allowed) {
+    if (req.body[key] !== undefined) {
+      await settings.setSetting(key, String(req.body[key]));
+    }
+  }
+  // App Secret: only update when a non-empty value is sent. A blank value
+  // keeps the stored secret. It is never returned to the client.
+  if (req.body.zalo_app_secret && String(req.body.zalo_app_secret).trim()) {
+    await settings.setSetting('zalo_app_secret', String(req.body.zalo_app_secret).trim());
+  }
+  res.json({ ok: true });
+}));
+
+// ---------- Errors & boot ----------
+
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (req.path.startsWith('/api/')) {
+    return res.status(500).json({ ok: false, error: 'Có lỗi xảy ra, bạn thử lại sau nhé.' });
+  }
+  res.status(500).send('Có lỗi xảy ra, bạn thử lại sau nhé.');
+});
+
+async function main() {
+  await db.init();
+  await settings.sweep();
+  setInterval(() => settings.sweep(), 5 * 60 * 1000);
+  app.listen(PORT, () => {
+    console.log(`Web Hoàn Tiền Shopee đang chạy ở cổng ${PORT}`);
+    console.log(`DATABASE_URL: ${process.env.DATABASE_URL ? 'Postgres (Railway)' : 'in-memory (local dev)'}`);
+  });
+}
+
+main().catch((e) => {
+  console.error('Không khởi động được:', e);
+  process.exit(1);
+});
