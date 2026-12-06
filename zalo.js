@@ -6,11 +6,16 @@
 // phone on the Account page afterwards.
 const crypto = require('crypto');
 const fs = require('fs');
+const https = require('https');
 const path = require('path');
 
 const AUTH_URL = 'https://oauth.zaloapp.com/v4/permission';
 const TOKEN_URL = 'https://oauth.zaloapp.com/v4/access_token';
 const PROFILE_URL = 'https://graph.zalo.me/v2.0/me';
+// Known-good edge IP for oauth.zaloapp.com. Railway's DNS returns a
+// different edge (202.83.2.14) whose TCP connection times out (ETIMEDOUT),
+// while this IP answers. Used only as a fallback when normal DNS fails.
+const TOKEN_EDGE_IP = '198.18.25.169';
 
 // Build the callback URL exactly once from a single origin.
 // Priority: ZALO_CALLBACK_URL env > PUBLIC_URL env > request origin.
@@ -65,20 +70,79 @@ async function fetchWithRetry(url, options, attempts) {
   throw lastErr;
 }
 
+// POST the token exchange using a forced DNS lookup: Railway's resolver
+// returns an edge (202.83.2.14) whose TCP connection times out, while
+// public DNS (8.8.8.8 / 1.1.1.1) returns 198.18.25.169, which answers.
+// The custom `lookup` keeps the hostname for SNI + certificate checks,
+// so TLS works (connecting to the raw IP directly breaks TLS).
+function exchangeCodeViaIp(appId, appSecret, code) {
+  return new Promise((resolve, reject) => {
+    const body = new URLSearchParams({ app_id: appId, app_secret: appSecret, code }).toString();
+    const lookup = (hostname, opts, cb) => {
+      if (hostname === 'oauth.zaloapp.com') return cb(null, TOKEN_EDGE_IP, 4);
+      require('dns').lookup(hostname, opts, cb);
+    };
+    const req = https.request(
+      {
+        hostname: 'oauth.zaloapp.com',
+        port: 443,
+        path: '/v4/access_token',
+        method: 'POST',
+        lookup,
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Content-Length': Buffer.byteLength(body),
+        },
+        timeout: 30000,
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (c) => (data += c));
+        res.on('end', () => {
+          try {
+            resolve({ status: res.statusCode, data: JSON.parse(data) });
+          } catch {
+            resolve({ status: res.statusCode, data: {} });
+          }
+        });
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error('IP fallback timed out')));
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
 async function exchangeCode(appId, appSecret, code) {
   const body = new URLSearchParams({
     app_id: appId,
     app_secret: appSecret,
     code,
   });
-  const res = await fetchWithRetry(TOKEN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.access_token) {
-    const msg = data.error_description || data.error || `Zalo trả về lỗi HTTP ${res.status}`;
+  // Try 1: normal DNS-based fetch (with retry).
+  try {
+    const res = await fetchWithRetry(TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.access_token) {
+      const msg = data.error_description || data.error || `Zalo trả về lỗi HTTP ${res.status}`;
+      throw new Error('Zalo không cấp được mã đăng nhập: ' + msg);
+    }
+    return data.access_token;
+  } catch (e) {
+    // Only fall back on network-level failures, not on Zalo API errors.
+    const isNetworkError =
+      e.message === 'fetch failed' || e.name === 'TimeoutError' || /ETIMEDOUT|ENOTFOUND|ECONN/.test(e.message + ' ' + (e.cause && e.cause.code ? e.cause.code : ''));
+    if (!isNetworkError) throw e;
+    console.error('zalo token fetch failed, trying direct edge IP:', e.message);
+  }
+  // Try 2: direct edge IP, bypassing DNS.
+  const { status, data } = await exchangeCodeViaIp(appId, appSecret, code);
+  if (status !== 200 || !data.access_token) {
+    const msg = data.error_description || data.error || `Zalo trả về lỗi HTTP ${status}`;
     throw new Error('Zalo không cấp được mã đăng nhập: ' + msg);
   }
   return data.access_token;
@@ -123,6 +187,7 @@ module.exports = {
   buildAuthUrl,
   newState,
   exchangeCode,
+  exchangeCodeViaIp,
   getProfile,
   saveAvatar,
 };

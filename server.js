@@ -95,6 +95,11 @@ app.get('/api/diag-zalo', asyncHandler(async (req, res) => {
     const t = await r.text();
     return 'HTTP ' + r.status + ' ' + t.slice(0, 120);
   });
+  await check('token_via_edge_ip', async () => {
+    const r = await zalo.exchangeCodeViaIp('x', 'y', 'z').catch((e) => ({ ipError: e.message }));
+    if (r.ipError) throw new Error(r.ipError);
+    return 'HTTP ' + r.status + ' ' + JSON.stringify(r.data).slice(0, 120);
+  });
   res.json(out);
 }));
 
