@@ -1,4 +1,5 @@
 // server.js — Web Hoàn Tiền Shopee (standalone, Railway-ready).
+const crypto = require('crypto');
 const path = require('path');
 const express = require('express');
 const db = require('./db');
@@ -6,6 +7,8 @@ const settings = require('./settings');
 const auth = require('./auth');
 const shopee = require('./shopee');
 const zalo = require('./zalo');
+const messenger = require('./messenger');
+const telegram = require('./telegram');
 const views = require('./views');
 
 const app = express();
@@ -118,6 +121,128 @@ There Is No Limit To What You Can Accomplish Using Zalo!
 
 </html>`);
 });
+
+// ---------- Facebook Messenger bot ----------
+// Page "Hoàn Tiền Mua Sắm Online" (page_id 1525216294004060).
+// GET verifies the webhook (Meta sends hub.mode/hub.verify_token/
+// hub.challenge); POST receives message events and answers 200 at once.
+function messengerDeps(req) {
+  return {
+    db,
+    settings,
+    shopee,
+    getOrCreateShortLink,
+    buildBotReply,
+    productTitleFromUrl,
+    origin: () => originOf(req),
+  };
+}
+
+app.get('/webhook/messenger', messenger.verifyWebhook);
+app.post('/webhook/messenger', (req, res) => messenger.handleWebhook(req, res, messengerDeps(req)));
+
+// Admin: recent Messenger conversations (for follow-up on failed conversions).
+app.get('/api/admin/messenger-messages', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const rows = await db.all('SELECT * FROM messenger_messages ORDER BY created_at DESC LIMIT 100');
+  res.json({ ok: true, messages: rows });
+}));
+
+// ---------- Telegram group bot ----------
+// Public Telegram group "Hoàn Tiền Mua Sắm Online": customers paste a
+// product link into the GROUP and the bot answers there (public), so
+// Shopee counts the commission. Private 1-1 chats are ignored on
+// purpose — Shopee does NOT count commission for links sent privately.
+app.post('/webhook/telegram', (req, res) => telegram.handleWebhook(req, res, messengerDeps(req)));
+
+// Admin: recent Telegram group messages.
+app.get('/api/admin/telegram-messages', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const rows = await db.all('SELECT * FROM telegram_messages ORDER BY created_at DESC LIMIT 100');
+  res.json({ ok: true, messages: rows });
+}));
+
+// ---------- Short links (/s/:code) + bot reply ----------
+// The Zalo flow is primary: a customer pastes a Shopee link into the Zalo
+// group and the bot replies with a short link. The short link lives here
+// so clicks are counted and the full affiliate link stays hidden.
+const SHORT_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+
+function originOf(req) {
+  const base = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+  if (base) return base;
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+  return `${proto}://${req.get('host')}`;
+}
+
+function newShortCode() {
+  return Array.from(crypto.randomBytes(7))
+    .map((b) => SHORT_ALPHABET[b % SHORT_ALPHABET.length])
+    .join('');
+}
+
+async function getOrCreateShortLink(affiliateUrl, title) {
+  const existing = await db.one('SELECT * FROM short_links WHERE affiliate_url = $1', [affiliateUrl]);
+  if (existing) {
+    if (!existing.title && title) {
+      await db.query('UPDATE short_links SET title = $2 WHERE code = $1', [existing.code, title]);
+      existing.title = title;
+    }
+    return existing;
+  }
+  for (let i = 0; i < 5; i++) {
+    const code = newShortCode();
+    try {
+      return await db.one(
+        'INSERT INTO short_links (code, affiliate_url, title) VALUES ($1, $2, $3) RETURNING *',
+        [code, affiliateUrl, title || '']
+      );
+    } catch (e) { /* code collision — retry */ }
+  }
+  throw new Error('Không tạo được link rút gọn lúc này.');
+}
+
+// Best-effort product title from a Shopee URL slug.
+function productTitleFromUrl(urlStr) {
+  try {
+    const u = new URL(urlStr);
+    const seg = u.pathname.split('/').filter(Boolean).pop() || '';
+    const slug = seg.split('-i.')[0].replace(/[-_]+/g, ' ').trim();
+    if (!slug) return 'Sản phẩm Shopee';
+    return slug.replace(/\b\w/g, (c) => c.toUpperCase());
+  } catch {
+    return 'Sản phẩm Shopee';
+  }
+}
+
+// Exact bot reply format (Săn Hoàn Tiền reference).
+function buildBotReply({ title, shortUrl, estimate }) {
+  const lines = ['Link hoàn tiền đây ạ ✨', title, shortUrl];
+  if (estimate && estimate.amount) {
+    lines.push(`💰 Hoàn tiền ước tính: ~${estimate.amount.toLocaleString('vi-VN')}đ`);
+  } else if (estimate && estimate.ratePct) {
+    lines.push(`💰 Hoàn tiền ước tính: ~${estimate.ratePct}% giá trị đơn`);
+  } else {
+    lines.push('💰 Hoàn tiền ước tính: sẽ chốt theo giá sau khi áp mã giảm giá');
+  }
+  lines.push(
+    '🌟 Số tiền hoàn thực tế sẽ chốt theo giá sau khi áp mã giảm giá nha ạ.',
+    '⚠️ Mẹo nhỏ để không bị rớt hoàn tiền:',
+    '1️⃣ Làm sạch giỏ: Nếu đã có sẵn món này trong giỏ, nhớ xoá đi và thoát hẳn app Shopee trước khi bấm link.',
+    '2️⃣ Mua liền tay: Bấm link → Thêm vào giỏ hoặc Mua ngay và thanh toán luôn (tránh lướt sang Live hay Video khác trước khi chốt đơn).'
+  );
+  return lines.join('\n');
+}
+
+app.get('/s/:code', asyncHandler(async (req, res) => {
+  const link = await db.one('SELECT * FROM short_links WHERE code = $1', [req.params.code]);
+  if (!link) return res.status(404).send('Link này không còn nữa. Bạn kiểm tra lại nhé.');
+  await db.query('UPDATE short_links SET clicks = clicks + 1 WHERE code = $1', [link.code]).catch(() => {});
+  res.redirect(link.affiliate_url);
+}));
+
+app.get('/quy-dinh', asyncHandler(async (req, res) => {
+  const s = await settings.getPublicSettings();
+  res.send(views.rulesPage({ settings: s, user: req.user }));
+}));
 
 app.get('/', asyncHandler(async (req, res) => {
   const s = await settings.getPublicSettings();
@@ -232,12 +357,12 @@ app.get('/tai-khoan', asyncHandler(async (req, res) => {
   );
   let admin = null;
   if (user.is_admin && tab === 'quantri') {
-    const ofilter = ['pending', 'approved', 'rejected', 'all'].includes(req.query.ofilter)
+    const ofilter = ['pending', 'approved', 'cancelled', 'all'].includes(req.query.ofilter)
       ? req.query.ofilter : 'pending';
     const orderWhere =
       ofilter === 'pending' ? "WHERE o.status = 'pending'"
-      : ofilter === 'approved' ? "WHERE o.status IN ('holding','available')"
-      : ofilter === 'rejected' ? "WHERE o.status = 'rejected'"
+      : ofilter === 'approved' ? "WHERE o.status IN ('holding','available','withdrawing','withdrawn')"
+      : ofilter === 'cancelled' ? "WHERE o.status = 'cancelled'"
       : '';
     const stats = await (async () => {
       const q = async (sql) => {
@@ -249,7 +374,7 @@ app.get('/tai-khoan', asyncHandler(async (req, res) => {
         pending_orders: await q("SELECT COUNT(*)::bigint AS c FROM orders WHERE status = 'pending'"),
         total_clicks: await q('SELECT COALESCE(SUM(clicks),0)::bigint AS c FROM deals'),
         pending_withdrawals: await q("SELECT COALESCE(SUM(amount),0)::bigint AS c FROM withdrawals WHERE status = 'pending'"),
-        total_approved: await q("SELECT COALESCE(SUM(cashback),0)::bigint AS c FROM orders WHERE status IN ('holding','available')"),
+        total_approved: await q("SELECT COALESCE(SUM(cashback),0)::bigint AS c FROM orders WHERE status IN ('holding','available','withdrawing','withdrawn')"),
         total_paid: await q("SELECT COALESCE(SUM(amount),0)::bigint AS c FROM withdrawals WHERE status = 'paid'"),
       };
     })();
@@ -271,7 +396,7 @@ app.get('/tai-khoan', asyncHandler(async (req, res) => {
       `SELECT user_id,
          COALESCE(SUM(CASE WHEN status = 'pending' THEN cashback ELSE 0 END),0)::bigint AS pending,
          COALESCE(SUM(CASE WHEN status = 'holding' AND available_at > now() THEN cashback ELSE 0 END),0)::bigint AS holding,
-         COALESCE(SUM(CASE WHEN status = 'available' OR (status = 'holding' AND available_at <= now()) THEN cashback ELSE 0 END),0)::bigint AS matured
+         COALESCE(SUM(CASE WHEN status IN ('available', 'withdrawing', 'withdrawn') OR (status = 'holding' AND available_at <= now()) THEN cashback ELSE 0 END),0)::bigint AS matured
        FROM orders GROUP BY user_id`
     );
     const sumsByUser = Object.fromEntries(userSums.map((r) => [r.user_id, r]));
@@ -307,8 +432,39 @@ app.get('/api/site-info', asyncHandler(async (req, res) => {
 app.post('/api/convert', asyncHandler(async (req, res) => {
   const s = await settings.getSettings();
   try {
-    const out = await shopee.convertShopeeLink(req.body.url, s.affiliate_id || 'an_17332580339');
-    res.json({ ok: true, ...out });
+    const rawUrl = String(req.body.url || '').trim();
+    const out = await shopee.convertShopeeLink(rawUrl, s.affiliate_id || 'an_17332580339');
+    // Match a known deal by product path for title / rate / price.
+    let deal = null;
+    try {
+      const p = new URL(out.resolved_url).pathname;
+      const deals = await db.all('SELECT * FROM deals WHERE active = TRUE');
+      deal = deals.find((d) => {
+        try { return new URL(d.shopee_url).pathname === p; } catch { return false; }
+      }) || null;
+    } catch { /* ignore */ }
+    const title = deal ? deal.title : productTitleFromUrl(out.resolved_url);
+    const factor = settings.commissionFactor(s);
+    let estimate = null;
+    if (deal && deal.cashback_percent != null) {
+      const rate = Number(deal.cashback_percent);
+      if (deal.price) {
+        estimate = { amount: Math.round(Number(deal.price) * rate / 100 * factor), ratePct: null };
+      } else {
+        estimate = { amount: null, ratePct: Number((rate * factor).toFixed(1)) };
+      }
+    }
+    const short = await getOrCreateShortLink(out.affiliate_url, title);
+    const shortUrl = originOf(req) + '/s/' + short.code;
+    const reply_text = buildBotReply({ title, shortUrl, estimate });
+    res.json({
+      ok: true, ...out,
+      short_url: shortUrl,
+      short_code: short.code,
+      product_title: title,
+      estimate,
+      reply_text,
+    });
   } catch (e) {
     res.json({ ok: false, error: e.message });
   }
@@ -405,21 +561,37 @@ app.post('/api/orders', auth.requireAuth, asyncHandler(async (req, res) => {
     return apiError(res, 400, 'Tổng tiền đơn chưa đúng (tối thiểu 1.000đ).');
   }
   const s = await settings.getSettings();
-  let rate = settings.num(s.default_cashback_percent, 5);
+  // No fixed cashback rate: the customer cashback is only known once the
+  // admin enters the gross commission from the Shopee affiliate report.
+  // Store 0 for now; the estimate below is only a preview.
   let dealId = null;
+  let estimate = null;
   if (req.body.deal_id) {
     const deal = await db.one('SELECT * FROM deals WHERE id = $1 AND active = TRUE', [Number(req.body.deal_id)]);
     if (!deal) return apiError(res, 400, 'Deal này không còn nữa.');
-    if (deal.cashback_percent != null) rate = Number(deal.cashback_percent);
     dealId = deal.id;
+    if (deal.cashback_percent != null) {
+      const rate = Number(deal.cashback_percent);
+      const factor = settings.commissionFactor(s);
+      estimate = {
+        amount: Math.round(total * rate / 100 * factor),
+        ratePct: Number((rate * factor).toFixed(1)),
+      };
+    }
   }
-  const cashback = Math.round((total * rate) / 100);
   const order = await db.one(
     `INSERT INTO orders (user_id, order_code, total, cashback, deal_id)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [req.user.id, orderCode, total, cashback, dealId]
+     VALUES ($1, $2, $3, 0, $4) RETURNING *`,
+    [req.user.id, orderCode, total, dealId]
   );
-  res.json({ ok: true, order });
+  res.json({
+    ok: true,
+    order,
+    estimated_cashback: estimate ? estimate.amount : null,
+    estimate_note: estimate
+      ? `Tiền hoàn ước tính ~${estimate.amount.toLocaleString('vi-VN')}đ (bạn nhận 80% hoa hồng sau thuế + phí). Admin sẽ đối chiếu báo cáo affiliate Shopee rồi duyệt đơn.`
+      : 'Tiền hoàn sẽ được chốt sau khi admin đối chiếu báo cáo affiliate Shopee (bạn nhận 80% hoa hồng sau thuế + phí).',
+  });
 }));
 
 app.get('/api/withdrawals', auth.requireAuth, asyncHandler(async (req, res) => {
@@ -433,14 +605,10 @@ app.get('/api/withdrawals', auth.requireAuth, asyncHandler(async (req, res) => {
 app.post('/api/withdrawals', auth.requireAuth, asyncHandler(async (req, res) => {
   const s = await settings.getSettings();
   const minW = settings.num(s.min_withdrawal, 20000);
-  const amount = Math.floor(Number(req.body.amount));
   const method = String(req.body.method || '');
   const accountName = String(req.body.account_name || '').trim();
   const accountNumber = String(req.body.account_number || '').trim();
   const bankName = String(req.body.bank_name || '').trim();
-  if (!Number.isFinite(amount) || amount < minW) {
-    return apiError(res, 400, `Số tiền rút tối thiểu là ${minW.toLocaleString('vi-VN')}đ.`);
-  }
   if (!['bank', 'momo', 'zalopay'].includes(method)) {
     return apiError(res, 400, 'Bạn chọn cách nhận tiền nhé.');
   }
@@ -452,14 +620,41 @@ app.post('/api/withdrawals', auth.requireAuth, asyncHandler(async (req, res) => 
   }
   await settings.sweep();
   const wallet = await settings.getWallet(req.user.id);
-  if (amount > wallet.available) {
-    return apiError(res, 400, `Số dư khả dụng của bạn chỉ còn ${wallet.available.toLocaleString('vi-VN')}đ.`);
+  const pendingWd = await db.one(
+    "SELECT id FROM withdrawals WHERE user_id = $1 AND status = 'pending' LIMIT 1",
+    [req.user.id]
+  );
+  if (pendingWd) {
+    return apiError(res, 400, 'Bạn đang có 1 yêu cầu rút chờ xử lý. Vui lòng chờ admin xử lý xong rồi gửi yêu cầu mới nhé.');
+  }
+  // Rule: no partial withdrawals — every request withdraws the FULL
+  // available balance, minus any open debt (returned orders).
+  const payout = Math.max(0, wallet.available - wallet.debt);
+  if (payout < minW) {
+    if (wallet.debt > 0) {
+      return apiError(res, 400, `Sau khi trừ nợ ${wallet.debt.toLocaleString('vi-VN')}đ (do trả hàng/huỷ đơn), số tiền thực nhận của bạn là ${payout.toLocaleString('vi-VN')}đ, chưa đủ mức rút tối thiểu ${minW.toLocaleString('vi-VN')}đ.`);
+    }
+    return apiError(res, 400, `Số dư khả dụng của bạn chỉ còn ${wallet.available.toLocaleString('vi-VN')}đ, chưa đủ mức rút tối thiểu ${minW.toLocaleString('vi-VN')}đ.`);
   }
   const wd = await db.one(
-    `INSERT INTO withdrawals (user_id, amount, method, account_name, account_number, bank_name)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-    [req.user.id, amount, method, accountName, accountNumber, bankName]
+    `INSERT INTO withdrawals (user_id, amount, debt_deducted, method, account_name, account_number, bank_name)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+    [req.user.id, payout, wallet.debt, method, accountName, accountNumber, bankName]
   );
+  // Mark the currently available orders as part of this withdrawal.
+  await db.query(
+    `UPDATE orders SET status = 'withdrawing', withdrawal_id = $2
+     WHERE user_id = $1 AND status = 'available'`,
+    [req.user.id, wd.id]
+  );
+  // Settle open debts against this withdrawal.
+  if (wallet.debt > 0) {
+    await db.query(
+      `UPDATE debts SET status = 'deducted', withdrawal_id = $2
+       WHERE user_id = $1 AND status = 'open'`,
+      [req.user.id, wd.id]
+    );
+  }
   res.json({ ok: true, withdrawal: wd });
 }));
 
@@ -519,8 +714,8 @@ app.get('/api/admin/stats', auth.requireAdmin, asyncHandler(async (req, res) => 
 app.get('/api/admin/orders', auth.requireAdmin, asyncHandler(async (req, res) => {
   const filter = req.query.filter || 'pending';
   const where =
-    filter === 'approved' ? "WHERE o.status IN ('holding','available')"
-    : filter === 'rejected' ? "WHERE o.status = 'rejected'"
+    filter === 'approved' ? "WHERE o.status IN ('holding','available','withdrawing','withdrawn')"
+    : filter === 'cancelled' ? "WHERE o.status = 'cancelled'"
     : filter === 'all' ? ''
     : "WHERE o.status = 'pending'";
   const rows = await db.all(
@@ -539,17 +734,71 @@ app.post('/api/admin/decide-order', auth.requireAdmin, asyncHandler(async (req, 
   if (order.status !== 'pending') return apiError(res, 400, 'Đơn này đã được xử lý rồi.');
   if (approve) {
     const s = await settings.getSettings();
-    const holdDays = settings.num(s.hold_days, 15);
-    const availableAt = new Date(Date.now() + holdDays * 86400000);
+    const gross = Number(req.body.gross_commission);
+    const cbOverride = Number(req.body.cashback);
+    let cashback;
+    let grossVal = null;
+    if (Number.isFinite(gross) && gross > 0) {
+      // Normal path: gross commission from the Shopee affiliate report.
+      // Customer cashback = gross x (1 - tax) x (1 - fee) x customer_share.
+      grossVal = Math.floor(gross);
+      cashback = settings.calcCustomerCashback(grossVal, s);
+    } else if (Number.isFinite(cbOverride) && cbOverride > 0) {
+      // Fallback: admin sets the customer cashback directly.
+      cashback = Math.floor(cbOverride);
+    } else {
+      return apiError(res, 400, 'Bạn nhập hoa hồng gốc từ sàn (xem báo cáo affiliate Shopee) hoặc số tiền hoàn cho khách nhé.');
+    }
+    // Rates are locked at approval time; later setting changes do not
+    // affect recorded orders. Large orders are held extra days.
+    const hold = settings.holdDaysFor(cashback, s);
+    const availableAt = new Date(Date.now() + hold * 86400000);
     await db.query(
-      "UPDATE orders SET status = 'holding', approved_at = now(), available_at = $2 WHERE id = $1",
-      [id, availableAt]
+      `UPDATE orders SET status = 'holding', cashback = $2, gross_commission = $3,
+         rate_share = $4, rate_tax = $5, rate_fee = $6,
+         approved_at = now(), available_at = $7 WHERE id = $1`,
+      [
+        id, cashback, grossVal,
+        settings.num(s.customer_share, 80),
+        settings.num(s.tax_rate, 10),
+        settings.num(s.fee_rate, 5),
+        availableAt,
+      ]
     );
+    res.json({ ok: true, cashback, hold_days: hold });
   } else {
     await db.query(
-      "UPDATE orders SET status = 'rejected', reject_reason = $2 WHERE id = $1",
+      "UPDATE orders SET status = 'cancelled', cancel_reason = $2 WHERE id = $1",
       [id, reason || 'Không hợp lệ']
     );
+    res.json({ ok: true });
+  }
+}));
+
+// Cancel an already approved/paid order (return / cancellation).
+// - pending/holding/available: just cancel, no debt (money never left).
+// - withdrawing: blocked — settle the pending withdrawal first.
+// - withdrawn: money was already paid out, so the amount becomes a debt
+//   (customer does NOT pay it back; it is auto-deducted on next withdrawal).
+app.post('/api/admin/cancel-order', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const id = Number(req.body.id);
+  const reason = String(req.body.reason || '').trim() || 'Khách trả hàng / huỷ đơn';
+  const order = await db.one('SELECT * FROM orders WHERE id = $1', [id]);
+  if (!order) return apiError(res, 404, 'Không tìm thấy đơn này.');
+  if (order.status === 'cancelled') return apiError(res, 400, 'Đơn này đã huỷ rồi.');
+  if (order.status === 'withdrawing') {
+    return apiError(res, 400, 'Đơn đang nằm trong yêu cầu rút chờ xử lý — xử lý yêu cầu rút trước rồi mới huỷ đơn.');
+  }
+  await db.query(
+    "UPDATE orders SET status = 'cancelled', cancel_reason = $2 WHERE id = $1",
+    [id, reason]
+  );
+  if (order.status === 'withdrawn') {
+    await db.query(
+      'INSERT INTO debts (user_id, order_id, amount, reason) VALUES ($1, $2, $3, $4)',
+      [order.user_id, order.id, order.cashback, reason]
+    );
+    return res.json({ ok: true, debt: order.cashback });
   }
   res.json({ ok: true });
 }));
@@ -573,6 +822,21 @@ app.post('/api/admin/decide-withdrawal', auth.requireAdmin, asyncHandler(async (
     "UPDATE withdrawals SET status = $2, note = $3, processed_at = now() WHERE id = $1",
     [id, paid ? 'paid' : 'rejected', note || null]
   );
+  if (paid) {
+    await db.query(
+      "UPDATE orders SET status = 'withdrawn' WHERE withdrawal_id = $1 AND status = 'withdrawing'",
+      [id]
+    );
+  } else {
+    await db.query(
+      "UPDATE orders SET status = 'available', withdrawal_id = NULL WHERE withdrawal_id = $1 AND status = 'withdrawing'",
+      [id]
+    );
+    await db.query(
+      "UPDATE debts SET status = 'open', withdrawal_id = NULL WHERE withdrawal_id = $1 AND status = 'deducted'",
+      [id]
+    );
+  }
   res.json({ ok: true });
 }));
 
@@ -582,6 +846,11 @@ app.post('/api/admin/deals', auth.requireAdmin, asyncHandler(async (req, res) =>
   const imageUrl = String(req.body.image_url || '').trim();
   const rate = req.body.cashback_percent === null || req.body.cashback_percent === '' || req.body.cashback_percent === undefined
     ? null : Number(req.body.cashback_percent);
+  const price = req.body.price === null || req.body.price === '' || req.body.price === undefined
+    ? null : Math.floor(Number(req.body.price));
+  if (price !== null && (!Number.isFinite(price) || price < 0)) {
+    return apiError(res, 400, 'Giá sản phẩm chưa đúng.');
+  }
   if (!title) return apiError(res, 400, 'Bạn nhập tiêu đề deal nhé.');
   const s = await settings.getSettings();
   let affiliateUrl = String(req.body.affiliate_url || '').trim();
@@ -593,9 +862,9 @@ app.post('/api/admin/deals', auth.requireAdmin, asyncHandler(async (req, res) =>
     }
   }
   const deal = await db.one(
-    `INSERT INTO deals (title, shopee_url, affiliate_url, image_url, cashback_percent)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [title, shopeeUrl, affiliateUrl, imageUrl, rate]
+    `INSERT INTO deals (title, shopee_url, affiliate_url, image_url, cashback_percent, price)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [title, shopeeUrl, affiliateUrl, imageUrl, rate, price]
   );
   res.json({ ok: true, deal });
 }));
@@ -613,7 +882,7 @@ app.get('/api/admin/users', auth.requireAdmin, asyncHandler(async (req, res) => 
     `SELECT user_id,
        COALESCE(SUM(CASE WHEN status = 'pending' THEN cashback ELSE 0 END),0)::bigint AS pending,
        COALESCE(SUM(CASE WHEN status = 'holding' AND available_at > now() THEN cashback ELSE 0 END),0)::bigint AS holding,
-       COALESCE(SUM(CASE WHEN status = 'available' OR (status = 'holding' AND available_at <= now()) THEN cashback ELSE 0 END),0)::bigint AS matured
+       COALESCE(SUM(CASE WHEN status IN ('available', 'withdrawing', 'withdrawn') OR (status = 'holding' AND available_at <= now()) THEN cashback ELSE 0 END),0)::bigint AS matured
      FROM orders GROUP BY user_id`
   );
   const byUser = Object.fromEntries(sums.map((r) => [r.user_id, r]));
@@ -645,9 +914,13 @@ app.get('/api/admin/settings', auth.requireAdmin, asyncHandler(async (req, res) 
 
 app.post('/api/admin/settings', auth.requireAdmin, asyncHandler(async (req, res) => {
   const allowed = [
-    'default_cashback_percent',
+    'customer_share',
+    'tax_rate',
+    'fee_rate',
     'min_withdrawal',
     'hold_days',
+    'large_hold_extra_days',
+    'large_threshold',
     'affiliate_id',
     'tutorial_video_url',
     'auto_approve_enabled',
@@ -698,6 +971,8 @@ async function main() {
   app.listen(PORT, () => {
     console.log(`Web Hoàn Tiền Shopee đang chạy ở cổng ${PORT}`);
     console.log(`DATABASE_URL: ${process.env.DATABASE_URL ? 'Postgres (Railway)' : 'in-memory (local dev)'}`);
+    console.log(`Messenger bot: ${process.env.MESSENGER_PAGE_ACCESS_TOKEN ? 'đã cấu hình token' : 'CHƯA cấu hình MESSENGER_PAGE_ACCESS_TOKEN'}`);
+    console.log(`Telegram bot: ${process.env.TELEGRAM_BOT_TOKEN ? 'đã cấu hình token' : 'CHƯA cấu hình TELEGRAM_BOT_TOKEN'}`);
   });
 }
 

@@ -68,27 +68,16 @@ CREATE TABLE IF NOT EXISTS deals (
   affiliate_url TEXT NOT NULL,
   image_url TEXT NOT NULL DEFAULT '',
   cashback_percent NUMERIC,
+  price BIGINT,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   clicks INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS orders (
-  id SERIAL PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  order_code TEXT NOT NULL,
-  total BIGINT NOT NULL,
-  cashback BIGINT NOT NULL,
-  deal_id INTEGER REFERENCES deals(id) ON DELETE SET NULL,
-  status TEXT NOT NULL DEFAULT 'pending',
-  reject_reason TEXT,
-  approved_at TIMESTAMPTZ,
-  available_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS withdrawals (
   id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   amount BIGINT NOT NULL,
+  debt_deducted BIGINT NOT NULL DEFAULT 0,
   method TEXT NOT NULL,
   account_name TEXT NOT NULL DEFAULT '',
   account_number TEXT NOT NULL DEFAULT '',
@@ -98,21 +87,84 @@ CREATE TABLE IF NOT EXISTS withdrawals (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   processed_at TIMESTAMPTZ
 );
+CREATE TABLE IF NOT EXISTS orders (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  order_code TEXT NOT NULL,
+  total BIGINT NOT NULL,
+  cashback BIGINT NOT NULL,
+  gross_commission BIGINT,
+  rate_share NUMERIC,
+  rate_tax NUMERIC,
+  rate_fee NUMERIC,
+  deal_id INTEGER REFERENCES deals(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  reject_reason TEXT,
+  cancel_reason TEXT,
+  withdrawal_id INTEGER REFERENCES withdrawals(id) ON DELETE SET NULL,
+  approved_at TIMESTAMPTZ,
+  available_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS short_links (
+  code TEXT PRIMARY KEY,
+  affiliate_url TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  clicks INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS debts (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+  amount BIGINT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'open',
+  withdrawal_id INTEGER REFERENCES withdrawals(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS zalo_states (
   state TEXT PRIMARY KEY,
   redirect_uri TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS messenger_messages (
+  id SERIAL PRIMARY KEY,
+  page_id TEXT NOT NULL DEFAULT '',
+  sender_id TEXT NOT NULL DEFAULT '',
+  message_text TEXT NOT NULL DEFAULT '',
+  reply_text TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS telegram_messages (
+  id SERIAL PRIMARY KEY,
+  chat_id TEXT NOT NULL DEFAULT '',
+  chat_title TEXT NOT NULL DEFAULT '',
+  sender_id TEXT NOT NULL DEFAULT '',
+  message_text TEXT NOT NULL DEFAULT '',
+  reply_text TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_messenger_sender ON messenger_messages(sender_id);
+CREATE INDEX IF NOT EXISTS idx_telegram_chat ON telegram_messages(chat_id);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE INDEX IF NOT EXISTS idx_withdrawals_user ON withdrawals(user_id);
 CREATE INDEX IF NOT EXISTS idx_withdrawals_status ON withdrawals(status);
 `;
 
 const DEFAULT_SETTINGS = {
-  default_cashback_percent: '5',
+  // Commission model (Săn Hoàn Tiền rule): NO fixed cashback rate.
+  // Customer cashback = gross commission from the platform
+  //   x (1 - tax_rate) x (1 - fee_rate) x customer_share
+  // Default: 0.90 x 0.95 x 0.80 = 0.684 of the gross commission.
+  customer_share: '80',
+  tax_rate: '10',
+  fee_rate: '5',
   min_withdrawal: '20000',
   hold_days: '15',
+  large_hold_extra_days: '12',
+  large_threshold: '100000',
   affiliate_id: 'an_17332580339',
   tutorial_video_url: '',
   auto_approve_enabled: 'false',
@@ -125,6 +177,27 @@ const DEFAULT_SETTINGS = {
 
 async function init() {
   await query(SCHEMA);
+  // Migrations for databases created before the rule update.
+  // Each statement is idempotent; failures are logged, not fatal.
+  const MIGRATIONS = [
+    'ALTER TABLE deals ADD COLUMN IF NOT EXISTS price BIGINT',
+    'ALTER TABLE orders ADD COLUMN IF NOT EXISTS gross_commission BIGINT',
+    'ALTER TABLE orders ADD COLUMN IF NOT EXISTS rate_share NUMERIC',
+    'ALTER TABLE orders ADD COLUMN IF NOT EXISTS rate_tax NUMERIC',
+    'ALTER TABLE orders ADD COLUMN IF NOT EXISTS rate_fee NUMERIC',
+    'ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_reason TEXT',
+    'ALTER TABLE orders ADD COLUMN IF NOT EXISTS withdrawal_id INTEGER REFERENCES withdrawals(id) ON DELETE SET NULL',
+    'ALTER TABLE withdrawals ADD COLUMN IF NOT EXISTS debt_deducted BIGINT NOT NULL DEFAULT 0',
+    // Old "rejected" orders become "cancelled" (rule: Đã huỷ, kèm lý do).
+    "UPDATE orders SET status = 'cancelled', cancel_reason = COALESCE(cancel_reason, reject_reason, 'Không hợp lệ') WHERE status = 'rejected'",
+  ];
+  for (const sql of MIGRATIONS) {
+    try {
+      await query(sql);
+    } catch (e) {
+      console.error('migration skipped:', sql.slice(0, 60), '—', e.message);
+    }
+  }
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
     await query(
       `INSERT INTO settings (key, value) VALUES ($1, $2)
