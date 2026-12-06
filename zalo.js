@@ -5,17 +5,32 @@
 // Zalo does NOT share the phone number via OAuth, so members add a contact
 // phone on the Account page afterwards.
 const crypto = require('crypto');
+const dns = require('dns');
 const fs = require('fs');
-const https = require('https');
 const path = require('path');
 
 const AUTH_URL = 'https://oauth.zaloapp.com/v4/permission';
 const TOKEN_URL = 'https://oauth.zaloapp.com/v4/access_token';
 const PROFILE_URL = 'https://graph.zalo.me/v2.0/me';
-// Known-good edge IP for oauth.zaloapp.com. Railway's DNS returns a
-// different edge (202.83.2.14) whose TCP connection times out (ETIMEDOUT),
-// while this IP answers. Used only as a fallback when normal DNS fails.
+// Railway's DNS resolver returns a broken edge for oauth.zaloapp.com
+// (202.83.2.14, TCP times out), while public DNS returns 198.18.25.169,
+// which answers. Patch dns.lookup globally so every request in this
+// process (fetch, https) resolves oauth.zaloapp.com to the good edge.
+// This is more robust than a per-request `lookup` option, which behaves
+// differently across Node versions (v20 rejected it with
+// "Invalid IP address: undefined").
 const TOKEN_EDGE_IP = '198.18.25.169';
+const _origLookup = dns.lookup.bind(dns);
+dns.lookup = function (hostname, options, callback) {
+  if (typeof options === 'function') {
+    callback = options;
+    options = {};
+  }
+  if (hostname === 'oauth.zaloapp.com') {
+    return callback(null, TOKEN_EDGE_IP, 4);
+  }
+  return _origLookup(hostname, options, callback);
+};
 
 // Build the callback URL exactly once from a single origin.
 // Priority: ZALO_CALLBACK_URL env > PUBLIC_URL env > request origin.
@@ -70,79 +85,22 @@ async function fetchWithRetry(url, options, attempts) {
   throw lastErr;
 }
 
-// POST the token exchange using a forced DNS lookup: Railway's resolver
-// returns an edge (202.83.2.14) whose TCP connection times out, while
-// public DNS (8.8.8.8 / 1.1.1.1) returns 198.18.25.169, which answers.
-// The custom `lookup` keeps the hostname for SNI + certificate checks,
-// so TLS works (connecting to the raw IP directly breaks TLS).
-function exchangeCodeViaIp(appId, appSecret, code) {
-  return new Promise((resolve, reject) => {
-    const body = new URLSearchParams({ app_id: appId, app_secret: appSecret, code }).toString();
-    const lookup = (hostname, opts, cb) => {
-      if (hostname === 'oauth.zaloapp.com') return cb(null, TOKEN_EDGE_IP, 4);
-      require('dns').lookup(hostname, opts, cb);
-    };
-    const req = https.request(
-      {
-        hostname: 'oauth.zaloapp.com',
-        port: 443,
-        path: '/v4/access_token',
-        method: 'POST',
-        lookup,
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'Content-Length': Buffer.byteLength(body),
-        },
-        timeout: 30000,
-      },
-      (res) => {
-        let data = '';
-        res.on('data', (c) => (data += c));
-        res.on('end', () => {
-          try {
-            resolve({ status: res.statusCode, data: JSON.parse(data) });
-          } catch {
-            resolve({ status: res.statusCode, data: {} });
-          }
-        });
-      }
-    );
-    req.on('timeout', () => req.destroy(new Error('IP fallback timed out')));
-    req.on('error', reject);
-    req.end(body);
-  });
-}
-
 async function exchangeCode(appId, appSecret, code) {
   const body = new URLSearchParams({
     app_id: appId,
     app_secret: appSecret,
     code,
   });
-  // Try 1: normal DNS-based fetch (with retry).
-  try {
-    const res = await fetchWithRetry(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.access_token) {
-      const msg = data.error_description || data.error || `Zalo trả về lỗi HTTP ${res.status}`;
-      throw new Error('Zalo không cấp được mã đăng nhập: ' + msg);
-    }
-    return data.access_token;
-  } catch (e) {
-    // Only fall back on network-level failures, not on Zalo API errors.
-    const isNetworkError =
-      e.message === 'fetch failed' || e.name === 'TimeoutError' || /ETIMEDOUT|ENOTFOUND|ECONN/.test(e.message + ' ' + (e.cause && e.cause.code ? e.cause.code : ''));
-    if (!isNetworkError) throw e;
-    console.error('zalo token fetch failed, trying direct edge IP:', e.message);
-  }
-  // Try 2: direct edge IP, bypassing DNS.
-  const { status, data } = await exchangeCodeViaIp(appId, appSecret, code);
-  if (status !== 200 || !data.access_token) {
-    const msg = data.error_description || data.error || `Zalo trả về lỗi HTTP ${status}`;
+  // dns.lookup is patched at the top of this file so oauth.zaloapp.com
+  // resolves to the working edge; a plain fetch is enough.
+  const res = await fetchWithRetry(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    const msg = data.error_description || data.error_name || data.error || `Zalo trả về lỗi HTTP ${res.status}`;
     throw new Error('Zalo không cấp được mã đăng nhập: ' + msg);
   }
   return data.access_token;
@@ -187,7 +145,6 @@ module.exports = {
   buildAuthUrl,
   newState,
   exchangeCode,
-  exchangeCodeViaIp,
   getProfile,
   saveAvatar,
 };
