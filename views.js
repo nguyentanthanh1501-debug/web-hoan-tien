@@ -44,7 +44,7 @@ function orderStatusLabel(o) {
 
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0}
-:root{--purple:#7c3aed;--purple2:#a855f7;--dark:#2e1065;--ink:#1e1b2e;--muted:#6b7280;--line:#e5e7eb;--bg:#f6f3fb;--green:#16a34a;--amber:#d97706;--red:#dc2626}
+:root{--purple:#7c3aed;--purple2:#a855f7;--dark:#2e1065;--ink:#1e1b2e;--muted:#6b7280;--line:#e5e7eb;--bg:#e7defa;--green:#16a34a;--amber:#d97706;--red:#dc2626}
 body{font-family:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
 a{color:var(--purple);text-decoration:none}
 .container{max-width:960px;margin:0 auto;padding:0 16px}
@@ -60,7 +60,7 @@ header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0
 .btn.small{padding:8px 14px;font-size:13px;border-radius:9px}
 .btn.block{width:100%}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.hero{background:linear-gradient(160deg,#ede9fe,#f5f3ff 55%,#fff);padding:36px 0 28px;text-align:center}
+.hero{background:linear-gradient(160deg,#c4b5fd,#ddd6fe 55%,#ede9fe);padding:36px 0 28px;text-align:center}
 .hero h1{font-size:28px;line-height:1.3;color:var(--dark);margin-bottom:10px}
 .hero p{color:var(--muted);max-width:560px;margin:0 auto 18px}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
@@ -141,22 +141,22 @@ function layout({ title, user, body, settings }) {
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="zalo-platform-site-verification" content="QyUx1kdH2oupfjuBzBTB8GEt_pdlmYrdCpSn" />
-<title>${esc(title)} — Hoàn Tiền Shopee</title>
+<title>${esc(title)} — Hoàn Tiền Mua Sắm Online</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>${CSS}</style></head>
 <body>
-<header><div class="container nav"><a class="logo" href="/">Hoàn Tiền <span>Shopee</span></a>
+<header><div class="container nav"><a class="logo" href="/">Hoàn Tiền <span>Mua Sắm Online</span></a>
 <div class="nav-links">${nav}</div></div></header>
 ${body}
-<footer><div class="container">Hoàn Tiền Shopee — Mua sắm qua link hoàn tiền, nhận lại tiền thật vào ví.<br>Mua trên Shopee như thường, gửi mã đơn để nhận hoàn tiền.<br><a href="/quy-dinh">Sổ tay hoàn tiền — quy định vận hành</a></div></footer>
+<footer><div class="container">Hoàn Tiền Mua Sắm Online — Mua sắm qua link hoàn tiền, nhận lại tiền thật vào ví.<br>Mua trên Shopee như thường, gửi mã đơn để nhận hoàn tiền.<br><a href="/quy-dinh">Sổ tay hoàn tiền — quy định vận hành</a></div></footer>
 </body></html>`;
 }
 
 function converterBox(settings) {
   return `<div class="card">
   <h2>Công cụ đổi link hoàn tiền</h2>
-  <p class="muted">Dán link Shopee vào đây, nhận link hoàn tiền ngay. Cách nhanh nhất: dán link vào group Zalo, bot trả link hoàn tiền ngay — web này để theo dõi đơn, ví và rút tiền.</p>
+  <p class="muted">Dán link Shopee vào đây, nhận link hoàn tiền ngay. Cách nhanh nhất: dán link vào <a href="https://t.me/+fdAdAMOrDDY2N2E1">nhóm Telegram</a>, bot trả link hoàn tiền ngay — web này để theo dõi đơn, ví và rút tiền.</p>
   <form id="convForm">
     <label for="shopeeLink">Link sản phẩm Shopee</label>
     <input id="shopeeLink" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://shopee.vn/... hoặc link rút gọn s.shopee.vn/..." required>
@@ -249,8 +249,8 @@ function homePage({ settings, deals, user }) {
     user,
     settings,
     body: `<section class="hero"><div class="container">
-  <h1>Mua Shopee, nhận lại tiền thật vào ví</h1>
-  <p>Gửi link Shopee vào group Zalo, bot trả link hoàn tiền ngay — bạn nhận lại ${share}% hoa hồng từ sàn (tỉ lệ hoa hồng theo từng sản phẩm). Tiền hoàn về ví sau ${hold} ngày giữ, rút về ngân hàng / MoMo / ZaloPay từ ${fmtVND(minW)}. <a href="/quy-dinh">Xem Sổ tay hoàn tiền</a></p>
+  <h1>Mua sắm online, nhận lại tiền thật vào ví</h1>
+  <p>Gửi link Shopee vào <a href="https://t.me/+fdAdAMOrDDY2N2E1">nhóm Telegram</a>, bot trả link hoàn tiền ngay — bạn nhận lại ${share}% hoa hồng từ sàn (tỉ lệ hoa hồng theo từng sản phẩm). Tiền hoàn về ví sau ${hold} ngày giữ, rút về ngân hàng / MoMo / ZaloPay từ ${fmtVND(minW)}. <a href="/quy-dinh">Xem Sổ tay hoàn tiền</a></p>
   ${user ? `<a class="btn" href="/tai-khoan">Vào ví của bạn</a>` : `<a class="btn" href="/dang-nhap">Đăng ký nhận hoàn tiền</a>`}
   </div></section>
   <main class="container">
@@ -258,7 +258,7 @@ function homePage({ settings, deals, user }) {
   <div class="card"><h2>Cách nhận hoàn tiền — 4 bước</h2>
     <div class="steps">
       <div class="step"><div class="n">1</div><p><b>Sao chép link sản phẩm</b><br>Mở app Shopee hoặc TikTok Shop, tìm sản phẩm muốn mua, bấm "Chia sẻ" và sao chép link.</p></div>
-      <div class="step"><div class="n">2</div><p><b>Dán link vào group Zalo</b><br>Dán link vào group Zalo (hoặc đổi link ngay tại đây), bot trả lại link đã gắn mã hoàn tiền.</p></div>
+      <div class="step"><div class="n">2</div><p><b>Dán link vào nhóm Telegram</b><br>Dán link vào nhóm Telegram (hoặc đổi link ngay tại đây), bot trả lại link đã gắn mã hoàn tiền.</p></div>
       <div class="step"><div class="n">3</div><p><b>Bấm link, mua ngay</b><br>Bấm đúng link hoàn tiền rồi đặt hàng ngay trong phiên đó, tránh lướt sang Live hay Video khác.</p></div>
       <div class="step"><div class="n">4</div><p><b>Gửi mã đơn, nhận tiền hoàn</b><br>Gửi mã đơn lên web, admin duyệt rồi tiền về ví sau ${hold} ngày giữ.</p></div>
     </div>
@@ -347,11 +347,11 @@ function rulesPage({ settings, user }) {
     <h3>VIII. Các bước sử dụng</h3>
     <ol>
       <li><b>Sao chép link sản phẩm:</b> mở app Shopee hoặc TikTok Shop, tìm sản phẩm bạn muốn mua, bấm "Chia sẻ" và sao chép link.</li>
-      <li><b>Dán link vào group:</b> dán link vừa sao chép vào group Zalo (không cần gõ thêm lệnh gì). Bạn có thể dán nhiều link cùng lúc trong 1 tin nhắn (tối đa 5 link/tin nhắn), bot sẽ tách ra và trả lời riêng cho từng link.</li>
+      <li><b>Dán link vào group:</b> dán link vừa sao chép vào nhóm Telegram (không cần gõ thêm lệnh gì). Bạn có thể dán nhiều link cùng lúc trong 1 tin nhắn (tối đa 5 link/tin nhắn), bot sẽ tách ra và trả lời riêng cho từng link.</li>
       <li><b>Bấm link, đến sàn &amp; thanh toán:</b> bot sẽ trả lại cho bạn 1 link đã gắn mã hoàn tiền. Bạn bấm đúng link đó để mở sản phẩm trên sàn, rồi đặt hàng ngay trong phiên đó — đây là điều kiện bắt buộc để đơn được ghi nhận hoa hồng.</li>
-      <li><b>Theo dõi &amp; nhận tiền hoàn:</b> nhắn "xemhh" (không phân biệt hoa/thường) trong tin nhắn riêng (DM) cho bot — không phải trong group — để lấy link dashboard cá nhân. Link này cố định, lưu lại dùng dần không cần nhắn lại nhiều lần. Trên dashboard bạn xem được: số dư khả dụng, số đang chờ xác nhận, số đang chờ rút, số đã nhận, và danh sách chi tiết từng đơn hàng.</li>
+      <li><b>Theo dõi &amp; nhận tiền hoàn:</b> nhắn "xemhh" trong nhóm Telegram để lấy link xem ví &amp; đơn hàng của bạn. Trên dashboard bạn xem được: số dư khả dụng, số đang chờ xác nhận, số đang chờ rút, số đã nhận, và danh sách chi tiết từng đơn hàng.</li>
     </ol>
-    <p class="hint">🔔 Khi có đơn được xác nhận Hoàn thành, bot sẽ tự động nhắn tin riêng báo cho bạn — bạn không cần chủ động hỏi. Khi số dư "Khả dụng" đạt từ ${fmtVND(minW)} trở lên, bạn có thể bấm yêu cầu rút toàn bộ ngay trên dashboard.</p>
+    <p class="hint">🔔 Khi đơn được duyệt, admin sẽ nhắn tin báo cho bạn. Khi số dư "Khả dụng" đạt từ ${fmtVND(minW)} trở lên, bạn có thể bấm yêu cầu rút toàn bộ ngay trên dashboard.</p>
     <p class="hint">Tần suất cập nhật trạng thái đơn: Shopee và TikTok Shop đều cập nhật mỗi ngày, nên đơn mới đặt thường cần vài ngày mới đổi trạng thái.</p>
 
     <h3>IX. Sàn được hỗ trợ + định dạng link</h3>
