@@ -9,6 +9,7 @@ const shopee = require('./shopee');
 const zalo = require('./zalo');
 const messenger = require('./messenger');
 const telegram = require('./telegram');
+const admin = require('./admin');
 const views = require('./views');
 
 const app = express();
@@ -153,6 +154,13 @@ app.get('/api/admin/messenger-messages', auth.requireAdmin, asyncHandler(async (
 // Shopee counts the commission. Private 1-1 chats are ignored on
 // purpose — Shopee does NOT count commission for links sent privately.
 app.post('/webhook/telegram', (req, res) => telegram.handleWebhook(req, res, messengerDeps(req)));
+
+// ---------- Telegram bot "Chuyên Viên Hành Chính mPlaza" ----------
+// Admin bot for the mPlaza building: answers PRIVATE 1-1 chats (and
+// groups, if added) with the registration-form link + instructions.
+// Wired separately from the cashback group bot above — different token,
+// different webhook, different purpose.
+app.post('/webhook/telegram-admin', (req, res) => admin.handleWebhook(req, res, messengerDeps(req)));
 
 // Admin: recent Telegram group messages.
 app.get('/api/admin/telegram-messages', auth.requireAdmin, asyncHandler(async (req, res) => {
@@ -973,6 +981,7 @@ async function main() {
     console.log(`DATABASE_URL: ${process.env.DATABASE_URL ? 'Postgres (Railway)' : 'in-memory (local dev)'}`);
     console.log(`Messenger bot: ${process.env.MESSENGER_PAGE_ACCESS_TOKEN ? 'đã cấu hình token' : 'CHƯA cấu hình MESSENGER_PAGE_ACCESS_TOKEN'}`);
     console.log(`Telegram bot: ${process.env.TELEGRAM_BOT_TOKEN ? 'đã cấu hình token' : 'CHƯA cấu hình TELEGRAM_BOT_TOKEN'}`);
+    console.log(`Bot Hành chính mPlaza: ${process.env.TELEGRAM_ADMIN_BOT_TOKEN ? 'đã cấu hình token' : 'CHƯA cấu hình TELEGRAM_ADMIN_BOT_TOKEN'}`);
   });
 }
 
