@@ -78,9 +78,10 @@ const GUIDE_BODY =
   'Quy trình:\n' +
   '1. Điền đầy đủ thông tin vào mẫu phiếu trên link\n' +
   '2. In phiếu khổ A4\n' +
-  '3. Ký tay lên phiếu — chỉ đại diện có thẩm quyền ký, người yêu cầu không ký trên phiếu\n' +
-  '4. Gửi phiếu cho Bộ phận Hành chính duyệt\n' +
-  '5. Bộ phận Hành chính sẽ nộp lên Ban quản lý tòa nhà\n\n' +
+  '3. Gửi phiếu cho Bộ phận Hành chính duyệt\n' +
+  '4. Nộp phiếu cho Ban quản lý tòa nhà — có 2 cách:\n' +
+  '   • Cách 1: nộp trực tiếp tại văn phòng Ban quản lý, tầng 4 tòa nhà mPlaza, trong giờ hành chính.\n' +
+  '   • Cách 2 (không khuyến khích): gửi bản scan phiếu cho Phòng Hành chính để Hành chính gửi yêu cầu cho Ban quản lý.\n\n' +
   'Bạn cần hỗ trợ thêm thì nhắn lại giúp mình nhé!';
 
 function buildReply(text) {
