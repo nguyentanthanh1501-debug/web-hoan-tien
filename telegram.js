@@ -69,6 +69,85 @@ function isShortDomain(host) {
     /(^|\.)tiktok\.com$/i.test(host);
 }
 
+// ---- TikTok Shop affiliate (Nguyễn: @pam68258) ----
+// TikTok has no URL-stamping affiliate scheme like Shopee's, so the bot
+// rebuilds the product link from the product ID + his identifiers, taken
+// from his own share link (verified 08/12/2026):
+//   https://vt.tiktok.com/ZS95QvnXGTXuy-XLzUV/
+//     -> https://www.tiktok.com/view/product/1738534050123581307
+//        ?u_code=EHM35B2HM7MK55&unique_id=pam68258&user_id=7450153653316879380
+// NOTE: TikTok signs share links (checksum, encode_params, chain_key)
+// which cannot be rebuilt — a constructed link MUST be verified with a
+// real test purchase to confirm the commission is recorded in his
+// TikTok affiliate report. If a test purchase does not appear there,
+// TikTok links must be generated inside the TikTok app instead.
+const TIKTOK_AFFILIATE = {
+  u_code: 'EHM35B2HM7MK55',
+  user_id: '7450153653316879380',
+  unique_id: 'pam68258',
+};
+
+// Extract the TikTok Shop product ID from a resolved product URL.
+// Forms seen in the wild:
+//   /view/product/<id>            (standard product page)
+//   /product/<id>                 (shop.tiktok.com form)
+//   ?product_id=<id>              (query param)
+//   ec_search_share_params JSON   ({"product_id":"<id>", ...})
+// Returns the numeric ID string, or null when it cannot be read.
+function extractTikTokProductId(urlStr) {
+  let u;
+  try { u = new URL(urlStr); } catch { return null; }
+  const m = u.pathname.match(/\/product\/(\d+)/);
+  if (m) return m[1];
+  const pid = u.searchParams.get('product_id');
+  if (pid && /^\d+$/.test(pid)) return pid;
+  const ec = u.searchParams.get('ec_search_share_params');
+  if (ec) {
+    try {
+      const obj = JSON.parse(ec);
+      if (obj && /^\d+$/.test(String(obj.product_id))) return String(obj.product_id);
+    } catch { /* not JSON — ignore */ }
+  }
+  return null;
+}
+
+// Build Nguyễn's TikTok Shop affiliate link for a product ID, using his
+// identifiers (u_code / user_id / unique_id) plus the utm params from his
+// own share link. See the NOTE above about verifying with a test purchase.
+function buildTikTokAffiliateLink(productId) {
+  const q = new URLSearchParams({
+    u_code: TIKTOK_AFFILIATE.u_code,
+    user_id: TIKTOK_AFFILIATE.user_id,
+    unique_id: TIKTOK_AFFILIATE.unique_id,
+    utm_campaign: 'client_share',
+    utm_medium: 'ios',
+    utm_source: 'copy',
+  });
+  return `https://www.tiktok.com/view/product/${productId}?${q.toString()}`;
+}
+
+// TikTok reply — same format as server.js buildBotReply, but with
+// TikTok-specific anti-drop tips. buildBotReply is Shopee-flavoured
+// (its first tip tells the customer to leave the Shopee app), so the
+// TikTok wording lives here in the bot layer instead of server.js.
+function buildTikTokReply({ title, shortUrl, estimate }) {
+  const lines = ['Link hoàn tiền đây ạ ✨', title, shortUrl];
+  if (estimate && estimate.amount) {
+    lines.push(`💰 Hoàn tiền ước tính: ~${estimate.amount.toLocaleString('vi-VN')}đ`);
+  } else if (estimate && estimate.ratePct) {
+    lines.push(`💰 Hoàn tiền ước tính: ~${estimate.ratePct}% giá trị đơn`);
+  } else {
+    lines.push('💰 Hoàn tiền ước tính: sẽ chốt theo giá sau khi áp mã giảm giá');
+  }
+  lines.push(
+    '🌟 Số tiền hoàn thực tế sẽ chốt theo giá sau khi áp mã giảm giá nha ạ.',
+    '⚠️ Mẹo nhỏ để không bị rớt hoàn tiền:',
+    '1️⃣ Làm sạch giỏ: Nếu đã có sẵn món này trong giỏ, nhớ xoá đi và thoát hẳn app TikTok trước khi bấm link.',
+    '2️⃣ Mua liền tay: Bấm link → Thêm vào giỏ hoặc Mua ngay và thanh toán luôn (tránh lướt sang Live hay Video khác trước khi chốt đơn).'
+  );
+  return lines.join('\n');
+}
+
 // ---- Send one reply through the Telegram Bot API ----
 async function sendMessage(chatId, text, replyToMessageId) {
   const token = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -178,16 +257,21 @@ async function buildLinkReplies(urls, deps) {
         const shortUrl = deps.origin() + '/s/' + short.code;
         out.push(deps.buildBotReply({ title, shortUrl, estimate }));
       } else if (isTikTokHostName(hostOf(resolved))) {
-        // TikTok Shop has no URL-stamping affiliate scheme like Shopee's,
-        // so there is no affiliate code to stamp here. Resolve the share
-        // link and return a tracked short link in the same reply format;
-        // the cashback is finalised by the admin against the TikTok
-        // affiliate report (same manual check as Shopee orders).
+        // TikTok Shop: rebuild Nguyễn's affiliate link from the product
+        // ID + his identifiers (u_code / user_id / unique_id). Before
+        // this fix the bot only shortened the customer's ORIGINAL link,
+        // so orders bought through it were never recorded in his TikTok
+        // affiliate report. When the product ID cannot be read, fall
+        // back to the old behaviour (short link to the original URL).
+        // NOTE: a constructed link still needs a real test purchase to
+        // confirm TikTok records the commission (see TIKTOK_AFFILIATE).
         if (/\/video\//i.test(new URL(resolved).pathname)) continue; // video, not product
         const title = deps.productTitleFromUrl(resolved);
-        const short = await deps.getOrCreateShortLink(resolved, title);
+        const productId = extractTikTokProductId(resolved);
+        const targetUrl = productId ? buildTikTokAffiliateLink(productId) : resolved;
+        const short = await deps.getOrCreateShortLink(targetUrl, title);
         const shortUrl = deps.origin() + '/s/' + short.code;
-        out.push(deps.buildBotReply({ title, shortUrl, estimate: null }));
+        out.push(buildTikTokReply({ title, shortUrl, estimate: null }));
       }
       // Other hosts are ignored (not a Shopee/TikTok Shop product link).
     } catch (e) {
@@ -225,4 +309,13 @@ function handleWebhook(req, res, deps) {
   );
 }
 
-module.exports = { handleWebhook, processUpdate, setHttpFetch };
+module.exports = {
+  handleWebhook,
+  processUpdate,
+  setHttpFetch,
+  // Exported for tests (telegram.test.js).
+  buildLinkReplies,
+  extractTikTokProductId,
+  buildTikTokAffiliateLink,
+  buildTikTokReply,
+};
