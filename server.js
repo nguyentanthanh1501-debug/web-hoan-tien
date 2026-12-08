@@ -257,7 +257,8 @@ app.get('/', asyncHandler(async (req, res) => {
   const deals = await db.all(
     "SELECT * FROM deals WHERE active = TRUE ORDER BY created_at DESC"
   );
-  res.send(views.homePage({ settings: s, deals, user: req.user }));
+  const wallet = req.user ? await settings.getWallet(req.user.id) : null;
+  res.send(views.homePage({ settings: s, deals, user: req.user, wallet }));
 }));
 
 app.get('/dang-nhap', asyncHandler(async (req, res) => {
@@ -441,6 +442,19 @@ app.post('/api/convert', asyncHandler(async (req, res) => {
   const s = await settings.getSettings();
   try {
     const rawUrl = String(req.body.url || '').trim();
+    // Lazada / TikTok Shop: no affiliate code for them yet, so the web
+    // cannot convert their links. Say so clearly (and point TikTok users
+    // to the Telegram group, where the bot handles TikTok links) instead
+    // of a confusing "not a Shopee link" error.
+    const platform = shopee.detectPlatform(rawUrl);
+    if (platform === 'lazada') {
+      return res.json({ ok: false, coming_soon: true, platform: 'lazada',
+        error: 'Link Lazada đang được bổ sung — hiện tại web mới đổi được link Shopee. Bạn dán link Shopee nhé, Lazada sẽ hỗ trợ trong thời gian tới.' });
+    }
+    if (platform === 'tiktok') {
+      return res.json({ ok: false, coming_soon: true, platform: 'tiktok',
+        error: 'Link TikTok Shop đang được bổ sung trên web — bạn dán link này vào nhóm Telegram, bot sẽ trả link hoàn tiền cho bạn nhé.' });
+    }
     const out = await shopee.convertShopeeLink(rawUrl, s.affiliate_id || 'an_17332580339');
     // Match a known deal by product path for title / rate / price.
     let deal = null;
@@ -453,13 +467,25 @@ app.post('/api/convert', asyncHandler(async (req, res) => {
     } catch { /* ignore */ }
     const title = deal ? deal.title : productTitleFromUrl(out.resolved_url);
     const factor = settings.commissionFactor(s);
+    // Optional price typed by the customer (they can see it on Shopee).
+    // Only used when the matched deal has a rate but no stored price —
+    // without a deal rate there is no honest way to estimate, so the
+    // estimate stays empty and the UI explains why.
+    const enteredPrice = Number(String(req.body.price || '').replace(/[^0-9]/g, ''));
     let estimate = null;
     if (deal && deal.cashback_percent != null) {
       const rate = Number(deal.cashback_percent);
-      if (deal.price) {
-        estimate = { amount: Math.round(Number(deal.price) * rate / 100 * factor), ratePct: null };
+      const dealPrice = Number(deal.price) > 0 ? Number(deal.price) : null;
+      const usePrice = dealPrice != null ? dealPrice
+        : (Number.isFinite(enteredPrice) && enteredPrice > 0 ? enteredPrice : null);
+      if (usePrice != null) {
+        estimate = {
+          amount: Math.round(usePrice * rate / 100 * factor),
+          ratePct: null,
+          priceSource: dealPrice != null ? 'deal' : 'customer',
+        };
       } else {
-        estimate = { amount: null, ratePct: Number((rate * factor).toFixed(1)) };
+        estimate = { amount: null, ratePct: Number((rate * factor).toFixed(1)), priceSource: null };
       }
     }
     const short = await getOrCreateShortLink(out.affiliate_url, title);

@@ -48,21 +48,42 @@ const CSS = `
 body{font-family:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
 a{color:var(--purple);text-decoration:none}
 .container{max-width:960px;margin:0 auto;padding:0 16px}
-header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
-.nav{display:flex;align-items:center;gap:16px;height:56px}
-.logo{font-weight:800;font-size:18px;color:var(--dark)}
+.app{display:flex;min-height:100vh}
+.sidebar{width:248px;flex-shrink:0;background:#fff;border-right:1px solid var(--line);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:18px 14px;z-index:30}
+.logo{font-weight:800;font-size:17px;color:var(--dark);line-height:1.25}
 .logo span{color:var(--purple)}
-.nav-links{margin-left:auto;display:flex;gap:14px;align-items:center;font-size:14px}
-.nav-links a{color:var(--ink)}
+.snav{display:flex;flex-direction:column;gap:2px;margin-top:18px}
+.snav a{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;color:var(--ink);font-size:14.5px;font-weight:600}
+.snav a:hover{background:#faf5ff}
+.snav a.on{background:#ede9fe;color:var(--dark)}
+.side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.hero{background:linear-gradient(160deg,#c4b5fd,#ddd6fe 55%,#ede9fe);padding:36px 0 30px;text-align:center}
+.hero h1{font-size:36px;line-height:1.25;color:var(--dark);margin-bottom:10px}
+.hero p{color:var(--muted);max-width:600px;margin:0 auto 18px}
+.mascot{font-size:54px;line-height:1;margin-bottom:6px}
+.hero-conv{text-align:left;max-width:640px;margin:0 auto}
+.hero-conv .card{margin:18px 0 0;box-shadow:0 12px 32px rgba(46,16,101,.20);border-radius:20px}
+.hero-steps{display:flex;gap:12px;max-width:640px;margin:18px auto 0;text-align:left}
+.hstep{flex:1;background:rgba(255,255,255,.75);border:1px solid #fff;border-radius:14px;padding:12px}
+.hstep .n{width:28px;height:28px;border-radius:50%;background:var(--purple);color:#fff;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-bottom:6px;font-size:14px}
+.hstep b{font-size:14.5px;color:var(--dark)}
+.hstep p{font-size:13px;color:var(--muted);margin:2px 0 0}
+.infocards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.infocard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 2px 12px rgba(46,16,101,.06)}
+.infocard .ic{font-size:26px}
+.infocard .t{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin:6px 0 2px}
+.infocard .big{font-size:19px;font-weight:800;color:var(--dark);line-height:1.3}
+.infocard p{font-size:13.5px;margin:6px 0}
+.threecols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.threecols .card{margin:0}
+.notebox{background:#fffbeb;border:1.5px solid #fde68a;border-radius:12px;padding:12px 14px;font-size:14px;margin-top:12px;text-align:left}
 .btn{display:inline-block;background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff;border:none;border-radius:12px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer;text-align:center}
 .btn:hover{opacity:.92}
 .btn.ghost{background:#fff;color:var(--purple);border:1.5px solid var(--purple)}
 .btn.small{padding:8px 14px;font-size:13px;border-radius:9px}
 .btn.block{width:100%}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.hero{background:linear-gradient(160deg,#c4b5fd,#ddd6fe 55%,#ede9fe);padding:36px 0 28px;text-align:center}
-.hero h1{font-size:28px;line-height:1.3;color:var(--dark);margin-bottom:10px}
-.hero p{color:var(--muted);max-width:560px;margin:0 auto 18px}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0}
 .card h2{font-size:18px;margin-bottom:12px}
 .card h3{font-size:16px;margin:14px 0 8px}
@@ -125,6 +146,25 @@ pre.reply{white-space:pre-wrap;word-break:break-word;background:#faf5ff;border:1
 .mt{margin-top:12px}.mb{margin-bottom:12px}
 footer{padding:28px 0 40px;color:var(--muted);font-size:13px;text-align:center}
 .result-box{background:#faf5ff;border:1.5px solid #ddd6fe;border-radius:12px;padding:12px;margin-top:12px;word-break:break-all;font-size:14px}
+.infomsg{background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:12px;padding:12px;margin-top:12px;font-size:14px}
+.infomsg b{color:var(--dark)}
+.infomsg.note{background:#faf5ff;border-color:#ddd6fe}
+details{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;background:#fff}
+details summary{cursor:pointer;font-weight:700;font-size:15px}
+details p{margin-top:8px}
+@media(max-width:860px){
+  .app{flex-direction:column}
+  .sidebar{width:100%;height:auto;position:sticky;top:0;flex-direction:row;align-items:center;gap:10px;padding:10px 12px;border-right:none;border-bottom:1px solid var(--line);overflow-x:auto}
+  .sidebar .logo{font-size:16px;white-space:nowrap}
+  .snav{flex-direction:row;margin-top:0;flex:1;overflow-x:auto}
+  .snav a{white-space:nowrap;padding:8px 10px}
+  .side-foot{margin:0 0 0 auto;padding:0;border:none;white-space:nowrap}
+  .side-foot .hint{display:none}
+  .hero h1{font-size:26px}
+  .hero-steps{flex-direction:column}
+  .infocards{grid-template-columns:1fr}
+  .threecols{grid-template-columns:1fr}
+}
 @media(max-width:640px){
   .hero h1{font-size:23px}
   .steps{grid-template-columns:1fr}
@@ -134,10 +174,23 @@ footer{padding:28px 0 40px;color:var(--muted);font-size:13px;text-align:center}
 }
 `;
 
-function layout({ title, user, body, settings }) {
-  const nav = user
-    ? `<a href="/quy-dinh">Sổ tay hoàn tiền</a><a href="/tai-khoan">Tài khoản</a><a href="/dang-xuat">Đăng xuất</a>`
-    : `<a href="/quy-dinh">Sổ tay hoàn tiền</a><a href="/dang-nhap">Đăng nhập</a><a class="btn small" href="/dang-nhap" style="color:#fff">Đăng ký</a>`;
+function layout({ title, user, body, settings, active }) {
+  const menu = [
+    ['home', '🏠', 'Trang chủ', '/'],
+    ['convert', '🔗', 'Đổi link', '/#doi-link'],
+    ['deals', '🔥', 'Deal hot', '/#deal-hot'],
+    ['voucher', '🎟️', 'Mã giảm giá', '/#ma-giam-gia'],
+    ['tips', '💡', 'Mẹo săn sale', '/#meo'],
+    ['faq', '❓', 'Hỏi đáp', '/quy-dinh#faq'],
+    ['orders', '📦', 'Đơn hàng', '/tai-khoan?tab=don'],
+    ['wallet', '💳', 'Thu chi', '/tai-khoan?tab=rut'],
+    ['missions', '✅', 'Nhiệm vụ', '/#nhiem-vu'],
+  ];
+  const nav = menu.map(([k, icon, label, href]) =>
+    `<a href="${href}" class="${active === k ? 'on' : ''}"><span>${icon}</span>${label}</a>`).join('');
+  const sideFoot = user
+    ? `<div class="row"><div style="flex:1;min-width:0"><b>${esc(user.name)}</b><br><span class="muted">${user.phone ? esc(user.phone) : 'Chưa có số điện thoại'}</span></div><a class="btn small ghost" href="/dang-xuat">Đăng xuất</a></div><div class="mt"><a class="btn small block" href="/tai-khoan">Tài khoản của bạn</a></div>`
+    : `<a class="btn block" href="/dang-nhap">Đăng nhập</a><p class="hint" style="text-align:center">Chưa có tài khoản? <a href="/dang-nhap?tab=register">Đăng ký ngay</a></p>`;
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="zalo-platform-site-verification" content="QyUx1kdH2oupfjuBzBTB8GEt_pdlmYrdCpSn" />
@@ -146,10 +199,17 @@ function layout({ title, user, body, settings }) {
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>${CSS}</style></head>
 <body>
-<header><div class="container nav"><a class="logo" href="/">Hoàn Tiền <span>Mua Sắm Online</span></a>
-<div class="nav-links">${nav}</div></div></header>
+<div class="app">
+<aside class="sidebar">
+<a class="logo" href="/">🐷 Hoàn Tiền <span>Mua Sắm Online</span></a>
+<nav class="snav">${nav}</nav>
+<div class="side-foot">${sideFoot}</div>
+</aside>
+<div class="main">
 ${body}
-<footer><div class="container">Hoàn Tiền Mua Sắm Online — Mua sắm qua link hoàn tiền, nhận lại tiền thật vào ví.<br>Mua trên Shopee như thường, gửi mã đơn để nhận hoàn tiền.<br><a href="/quy-dinh">Sổ tay hoàn tiền — quy định vận hành</a></div></footer>
+<footer><div class="container">Hoàn Tiền Mua Sắm Online — Mua sắm qua link hoàn tiền, nhận lại tiền thật vào ví.<br>Mua sắm online như thường, gửi mã đơn để nhận hoàn tiền.<br><a href="/quy-dinh">Sổ tay hoàn tiền — quy định vận hành</a></div></footer>
+</div>
+</div>
 </body></html>`;
 }
 
@@ -157,12 +217,17 @@ function converterBox(settings) {
   return `<div class="card">
   <h2>Công cụ đổi link hoàn tiền</h2>
   <p class="muted">Dán link Shopee vào đây, nhận link hoàn tiền ngay. Cách nhanh nhất: dán link vào <a href="https://t.me/+fdAdAMOrDDY2N2E1">nhóm Telegram</a>, bot trả link hoàn tiền ngay — web này để theo dõi đơn, ví và rút tiền.</p>
+  <p class="hint">Hỗ trợ Shopee (đầy đủ) và TikTok Shop (qua nhóm Telegram); Lazada đang được bổ sung.</p>
   <form id="convForm">
     <label for="shopeeLink">Link sản phẩm Shopee</label>
     <input id="shopeeLink" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://shopee.vn/... hoặc link rút gọn s.shopee.vn/..." required>
-    <div class="mt"><button class="btn block" type="submit" id="convSubmitBtn">Đổi link</button></div>
+    <label for="shopeePrice">Giá sản phẩm trên Shopee (không bắt buộc)</label>
+    <input id="shopeePrice" name="price" type="text" inputmode="numeric" autocomplete="off" placeholder="Ví dụ: 68000">
+    <p class="hint">Nhập giá bạn thấy trên Shopee để xem số tiền hoàn ước tính. Nếu sản phẩm đã có trong danh sách deal thì web tự lấy giá deal.</p>
+    <div class="mt"><button class="btn block" type="submit" id="convSubmitBtn">Dán &amp; Tìm kiếm</button></div>
   </form>
   <div id="convResult"></div>
+  <div class="notebox">⚠️ <b>Lưu ý để được hoàn tiền:</b> bấm đúng link hoàn tiền rồi mua ngay trong phiên; không mở thêm Live/Video khác trước khi mua; làm sạch giỏ trước khi bấm link. <a href="/quy-dinh#faq">Xem chi tiết →</a></div>
   <p class="hint">Link sau khi đổi vẫn dẫn đúng sản phẩm bạn chọn, chỉ thêm mã hoàn tiền của shop. Mua xong bạn gửi mã đơn để nhận hoàn.</p>
 </div>
 <script>
@@ -174,25 +239,33 @@ document.getElementById('convForm').addEventListener('submit', async (e) => {
   const url = document.getElementById('shopeeLink').value.trim();
   if (!url) { box.innerHTML = '<div class="error">Bạn dán link Shopee vào ô trên nhé.</div>'; return; }
   btn.disabled = true;
-  btn.textContent = 'Đang đổi link…';
+  btn.textContent = 'Đang tìm…';
   box.innerHTML = '<p class="hint">Đang đổi link…</p>';
   try {
-    const r = await fetch('/api/convert', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({url: url}) });
+    const priceRaw = document.getElementById('shopeePrice').value.replace(/[^0-9]/g, '');
+    const payload = { url: url };
+    if (priceRaw) payload.price = Number(priceRaw);
+    const r = await fetch('/api/convert', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
     const d = await r.json();
-    if (!d.ok) { box.innerHTML = '<div class="error">' + escHtml(d.error) + '</div>'; return; }
+    if (!d.ok) {
+      if (d.coming_soon) { box.innerHTML = '<div class="infomsg note">' + escHtml(d.error) + '</div>'; }
+      else { box.innerHTML = '<div class="error">' + escHtml(d.error) + '</div>'; }
+      return;
+    }
     let estHtml = '';
     if (d.estimate && d.estimate.amount) {
-      estHtml = '<p><b>Hoàn tiền ước tính: ~' + d.estimate.amount.toLocaleString('vi-VN') + 'đ</b></p>';
+      const src = d.estimate.priceSource === 'customer' ? 'tính theo giá bạn vừa nhập' : 'tính theo giá deal';
+      estHtml = '<div class="infomsg"><b>💰 Hoàn tiền ước tính: ~' + d.estimate.amount.toLocaleString('vi-VN') + 'đ</b><br><span class="muted">Ước tính (' + src + '). Số tiền thực nhận phụ thuộc giá thanh toán và tỉ lệ hoa hồng của sản phẩm.</span></div>';
     } else if (d.estimate && d.estimate.ratePct) {
-      estHtml = '<p><b>Hoàn tiền ước tính: ~' + d.estimate.ratePct + '% giá trị đơn</b></p>';
+      estHtml = '<div class="infomsg"><b>💰 Hoàn tiền ước tính: ~' + d.estimate.ratePct + '% giá trị đơn</b><br><span class="muted">Ước tính. Số tiền thực nhận phụ thuộc giá thanh toán và tỉ lệ hoa hồng của sản phẩm.</span></div>';
     } else {
-      estHtml = '<p><b>Hoàn tiền ước tính: sẽ chốt theo giá sau khi áp mã giảm giá</b></p>';
+      estHtml = '<div class="infomsg note"><b>💰 Hoàn tiền ước tính: chưa tính được số tiền cụ thể</b><br><span class="muted">Sản phẩm này chưa có trong danh sách deal nên web chưa tính được. Bạn cứ mua qua link trên rồi gửi mã đơn lên web — admin sẽ đối chiếu báo cáo affiliate và duyệt số tiền hoàn thực tế cho bạn.</span></div>';
     }
     box.innerHTML = '<div class="result-box"><b>' + escHtml(d.product_title) + '</b><br>'
       + '<a href="' + escHtml(d.short_url) + '" target="_blank" rel="noopener">' + escHtml(d.short_url) + '</a><br>'
       + '<span class="muted">Link đầy đủ: </span><a href="' + escHtml(d.affiliate_url) + '" target="_blank" rel="noopener">' + escHtml(d.affiliate_url) + '</a>'
       + '</div>'
-      + '<div class="mt">' + estHtml + '<p class="hint">Số tiền hoàn thực tế sẽ chốt theo giá sau khi áp mã giảm giá nha ạ.</p></div>'
+      + '<div class="mt">' + estHtml + '</div>'
       + '<div class="mt"><pre class="reply" id="replyPre"></pre></div>'
       + '<div class="mt"><button class="btn block" type="button" id="copyReplyBtn">Chép tin trả lời</button></div>'
       + '<div class="mt"><button class="btn ghost block" type="button" id="copyShortBtn">Chép link ngắn</button></div>'
@@ -208,7 +281,7 @@ document.getElementById('convForm').addEventListener('submit', async (e) => {
     box.innerHTML = '<div class="error">Không đổi được link lúc này, bạn thử lại sau nhé.</div>';
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Đổi link';
+    btn.textContent = 'Dán & Tìm kiếm';
   }
 });
 </script>`;
@@ -236,7 +309,21 @@ function dealCard(d, user, factor) {
 </div>`;
 }
 
-function homePage({ settings, deals, user }) {
+// Next Shopee Flash Sale frame (0h, 9h, 12h, 15h, 18h, 21h, Asia/Saigon = UTC+7).
+// Returns { label, deal } where deal is the newest active deal title (or '').
+function nextFlashSale(deals) {
+  const FRAMES = [0, 9, 12, 15, 18, 21];
+  const vn = new Date(Date.now() + 7 * 3600 * 1000);
+  const nowMin = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+  let next = FRAMES.find((f) => f * 60 > nowMin);
+  let day = 'hôm nay';
+  if (next == null) { next = FRAMES[0]; day = 'ngày mai'; }
+  const label = String(next).padStart(2, '0') + ':00 ' + day;
+  const deal = deals && deals.length ? deals[0].title : '';
+  return { label, deal };
+}
+
+function homePage({ settings, deals, user, wallet }) {
   const factor = commissionFactor(settings);
   const share = Number(settings.customer_share || 80);
   const hold = Number(settings.hold_days || 15);
@@ -244,17 +331,33 @@ function homePage({ settings, deals, user }) {
   const dealsHtml = deals.length
     ? deals.map((d) => dealCard(d, user, factor)).join('')
     : '<p class="muted">Chưa có deal nào được đăng…</p>';
+  const flash = nextFlashSale(deals);
+  const walletHtml = wallet
+    ? `<div class="big">${fmtVND(wallet.available)}</div><p class="muted">Khả dụng · Chờ xác nhận ${fmtVND(wallet.pending)}</p><a href="/tai-khoan">Vào ví của bạn →</a>`
+    : `<div class="big">Đăng nhập để xem ví</div><p class="muted">Theo dõi đơn, số dư khả dụng và rút tiền.</p><a class="btn small" href="/dang-nhap">Đăng nhập</a>`;
   return layout({
     title: 'Trang chủ',
     user,
     settings,
+    active: 'home',
     body: `<section class="hero"><div class="container">
-  <h1>Mua sắm online, nhận lại tiền thật vào ví</h1>
-  <p>Gửi link Shopee vào <a href="https://t.me/+fdAdAMOrDDY2N2E1">nhóm Telegram</a>, bot trả link hoàn tiền ngay — bạn nhận lại ${share}% hoa hồng từ sàn (tỉ lệ hoa hồng theo từng sản phẩm). Tiền hoàn về ví sau ${hold} ngày giữ, rút về ngân hàng / MoMo / ZaloPay từ ${fmtVND(minW)}. <a href="/quy-dinh">Xem Sổ tay hoàn tiền</a></p>
-  ${user ? `<a class="btn" href="/tai-khoan">Vào ví của bạn</a>` : `<a class="btn" href="/dang-nhap">Đăng ký nhận hoàn tiền</a>`}
+  <div class="mascot">🐷💰</div>
+  <h1>Đổi link, rinh hoàn tiền</h1>
+  <p>Dán link Shopee, TikTok Shop vào đây — xem ngay tiền hoàn ước tính, tạo link mua hàng có theo dõi, tiền hoàn về ví thật. Bạn nhận lại ${share}% hoa hồng từ sàn, rút về ngân hàng / MoMo / ZaloPay từ ${fmtVND(minW)}.</p>
+  <div class="hero-conv" id="doi-link">${converterBox(settings)}</div>
+  <div class="hero-steps">
+    <div class="hstep"><div class="n">1</div><b>Dán link</b><p>Sao chép link sản phẩm trên Shopee hoặc TikTok Shop rồi dán vào ô trên.</p></div>
+    <div class="hstep"><div class="n">2</div><b>Xem tiền hoàn</b><p>Xem ngay tiền hoàn ước tính trước khi mua.</p></div>
+    <div class="hstep"><div class="n">3</div><b>Tạo link &amp; mua</b><p>Bấm link hoàn tiền rồi mua ngay trong phiên đó.</p></div>
+  </div>
   </div></section>
   <main class="container">
-  ${converterBox(settings)}
+  <div class="infocards">
+    <div class="infocard"><div class="ic">🎟️</div><div class="t">Mã giảm giá hôm nay</div><div class="big">Dùng voucher Shopee như thường</div><p class="muted">Voucher vẫn áp được cùng link hoàn tiền — hoàn tính trên giá sau voucher.</p><a href="/quy-dinh#faq">Xem cách dùng voucher →</a></div>
+    <div class="infocard"><div class="ic">⚡</div><div class="t">Flash Sale khung tới</div><div class="big">${esc(flash.label)}</div><p class="muted">${flash.deal ? 'Deal nổi bật: ' + esc(flash.deal) : 'Chưa có deal nào được đăng.'}</p><a href="/#deal-hot">Xem deal hot →</a></div>
+    <div class="infocard"><div class="ic">💰</div><div class="t">Đơn và tiền hoàn</div>${walletHtml}</div>
+  </div>
+  <div class="card" id="deal-hot"><h2>🔥 Deal hoàn tiền hôm nay</h2>${dealsHtml}</div>
   <div class="card"><h2>Cách nhận hoàn tiền — 4 bước</h2>
     <div class="steps">
       <div class="step"><div class="n">1</div><p><b>Sao chép link sản phẩm</b><br>Mở app Shopee hoặc TikTok Shop, tìm sản phẩm muốn mua, bấm "Chia sẻ" và sao chép link.</p></div>
@@ -262,8 +365,28 @@ function homePage({ settings, deals, user }) {
       <div class="step"><div class="n">3</div><p><b>Bấm link, mua ngay</b><br>Bấm đúng link hoàn tiền rồi đặt hàng ngay trong phiên đó, tránh lướt sang Live hay Video khác.</p></div>
       <div class="step"><div class="n">4</div><p><b>Gửi mã đơn, nhận tiền hoàn</b><br>Gửi mã đơn lên web, admin duyệt rồi tiền về ví sau ${hold} ngày giữ.</p></div>
     </div>
+    <p class="mt"><a href="/quy-dinh#faq">Câu hỏi thường gặp — hoàn tiền là gì, bao lâu tiền về, vì sao rớt hoàn →</a></p>
   </div>
-  <div class="card"><h2>Deal hoàn tiền hôm nay</h2>${dealsHtml}</div>
+  <div class="threecols">
+    <div class="card" id="ma-giam-gia"><h2>🎟️ Mã giảm giá</h2>
+      <p><b>Dùng voucher Shopee như thường — vẫn được hoàn tiền.</b> Mã giảm giá, freeship, xu Shopee đều áp được cùng link hoàn tiền.</p>
+      <p class="muted">Tiền hoàn tính trên giá bạn thanh toán thực tế (giá sau khi áp voucher).</p>
+      <p><a href="/quy-dinh#faq">Cách dùng voucher cùng link hoàn tiền →</a></p></div>
+    <div class="card" id="meo"><h2>💡 Mẹo săn sale</h2>
+      <ul>
+        <li>Làm sạch giỏ trước khi bấm link hoàn tiền.</li>
+        <li>Bấm link rồi mua ngay trong phiên, đừng lướt sang Live/Video khác.</li>
+        <li>Canh Flash Sale các khung 0h – 12h – 21h.</li>
+        <li>Áp voucher + freeship trước khi thanh toán, hoàn tính trên giá sau voucher.</li>
+      </ul></div>
+    <div class="card" id="nhiem-vu"><h2>✅ Nhiệm vụ cho người mới</h2>
+      <ol>
+        <li><b>Đổi link đầu tiên:</b> dán 1 link Shopee vào ô đổi link ở trên.</li>
+        <li><b>Gửi mã đơn đầu tiên:</b> mua xong, vào Tài khoản → Đơn của tôi để gửi mã đơn.</li>
+        <li><b>Mời 1 người bạn vào nhóm Telegram:</b> càng đông, deal càng nhiều.</li>
+      </ol>
+      <p class="muted">Làm đủ 3 việc là bạn đã bắt đầu nhận hoàn tiền.</p></div>
+  </div>
   </main>
   <script>
   async function dealClick(id){
@@ -293,13 +416,14 @@ function rulesPage({ settings, user }) {
     title: 'Sổ tay hoàn tiền',
     user,
     settings,
+    active: 'faq',
     body: `<main class="container">
     <div class="card"><h2>📒 Sổ tay hoàn tiền — Quy định vận hành</h2>
     <p class="muted">Web này vận hành theo đúng quy định của Săn Hoàn Tiền: hoa hồng theo từng sản phẩm, bạn nhận ${share}% hoa hồng sau thuế + phí.</p>
     <div class="handbook mt">
       <span class="pill">Bạn nhận: ${share}%</span>
       <span class="pill">Rút từ: ${fmtVND(minW)}</span>
-      <span class="pill">Sàn hỗ trợ: Shopee và TikTok Shop</span>
+      <span class="pill">Sàn hỗ trợ: Shopee · TikTok Shop · Lazada (sắp có)</span>
     </div>
 
     <h3>I. Cách tính hoa hồng</h3>
@@ -356,9 +480,9 @@ function rulesPage({ settings, user }) {
 
     <h3>IX. Sàn được hỗ trợ + định dạng link</h3>
     <ul>
-      <li><b>Sàn hỗ trợ:</b> Shopee và TikTok Shop.</li>
-      <li><b>Shopee:</b> link đầy đủ hoặc link rút gọn (vn.shp.ee, s.shopee.vn...).</li>
-      <li><b>TikTok Shop:</b> link sản phẩm chia sẻ từ app, dạng https://www.tiktok.com/t/ZSbtw5xxx/</li>
+      <li><b>Shopee:</b> hỗ trợ đầy đủ — đổi link ngay trên web hoặc trong nhóm Telegram. Link đầy đủ hoặc link rút gọn (vn.shp.ee, s.shopee.vn...).</li>
+      <li><b>TikTok Shop:</b> đổi link trong nhóm Telegram (bot trả link theo dõi, admin đối chiếu báo cáo TikTok để chốt tiền hoàn). Link sản phẩm chia sẻ từ app, dạng https://www.tiktok.com/t/ZSbtw5xxx/. Đổi link TikTok trực tiếp trên web đang được bổ sung.</li>
+      <li><b>Lazada:</b> đang được bổ sung — chưa đổi được link Lazada lúc này.</li>
       <li><b>Lưu ý:</b> bot chỉ nhận đúng link sản phẩm, không nhận link video (sv.shopee.vn).</li>
     </ul>
 
@@ -367,6 +491,22 @@ function rulesPage({ settings, user }) {
       <li>Link bot trả lời trong group là công khai — ai trong group cũng bấm được. Nếu người khác bấm và mua qua link đó, hoa hồng vẫn tính về người đã gửi link ban đầu — cẩn thận khi share lại link cho người ngoài group.</li>
       <li>Tỉ lệ %, ngưỡng rút tiền, và danh sách sàn hỗ trợ có thể thay đổi theo thời gian.</li>
     </ul>
+
+    <h3 id="faq">XI. Câu hỏi thường gặp</h3>
+    <details><summary>Hoàn tiền là gì?</summary>
+    <p>Khi bạn mua hàng qua link giới thiệu, sàn trả cho người giới thiệu một khoản hoa hồng. Web này chia lại ${share}% khoản hoa hồng đó cho bạn (sau khi trừ ${tax}% thuế và ${fee}% phí). Tiền hoàn là tiền thật, rút về ngân hàng / MoMo / ZaloPay — không phải xu hay điểm đổi quà.</p></details>
+    <details><summary>Các bước nhận hoàn tiền?</summary>
+    <p>1) Sao chép link sản phẩm trên Shopee (hoặc TikTok Shop). 2) Dán link vào nhóm Telegram (hoặc đổi link ngay trên web) để lấy link hoàn tiền. 3) Bấm đúng link đó và mua ngay trong phiên đó. 4) Mua xong, vào web gửi mã đơn — admin duyệt rồi tiền về ví sau ${hold} ngày giữ (đơn có tiền hoàn từ ${fmtVND(threshold)} trở lên giữ ${hold + extra} ngày).</p></details>
+    <details><summary>Bao lâu thì tiền hoàn về ví?</summary>
+    <p>Đơn mới đặt thường cần vài ngày để sàn ghi nhận. Sau khi admin duyệt, tiền được giữ ${hold} ngày rồi chuyển sang "Khả dụng" (đơn có tiền hoàn từ ${fmtVND(threshold)} trở lên giữ ${hold + extra} ngày). Khi số dư "Khả dụng" từ ${fmtVND(minW)} trở lên bạn có thể yêu cầu rút.</p></details>
+    <details><summary>Vì sao đơn bị rớt hoàn, và tránh thế nào?</summary>
+    <p>Đơn rớt hoàn thường vì: bấm link rồi không mua ngay mà lướt sang Live/Video khác; đã thêm sản phẩm vào giỏ trước khi bấm link; xem video/live của người khác gắn mã trước khi mua. Cách tránh: làm sạch giỏ trước khi bấm link, bấm link rồi mua ngay trong phiên đó, không mở thêm video/live của sản phẩm đó trước khi thanh toán.</p></details>
+    <details><summary>Dùng voucher có mất hoàn tiền không?</summary>
+    <p>Không. Bạn vẫn áp mã giảm giá, freeship như thường. Tiền hoàn tính trên giá bạn thanh toán thực tế (giá sau khi áp voucher), nên dùng voucher càng nhiều thì giá cuối càng thấp và tiền hoàn tính theo giá đó.</p></details>
+    <details><summary>Rút tiền thế nào?</summary>
+    <p>Khi số dư "Khả dụng" từ ${fmtVND(minW)} trở lên, bạn yêu cầu rút ngay trên trang Tài khoản — mỗi lần rút là rút toàn bộ số dư khả dụng, về ngân hàng / MoMo / ZaloPay. Trong lúc đang có 1 yêu cầu rút chờ xử lý thì không gửi thêm yêu cầu khác được. Admin sẽ nhắn tin xác nhận thông tin trước khi chuyển khoản.</p></details>
+    <details><summary>Link đổi rồi nhưng không thấy số tiền hoàn ước tính?</summary>
+    <p>Số tiền ước tính chỉ hiện khi sản phẩm có trong danh sách deal của web (hoặc khi bạn nhập giá sản phẩm vào ô đổi link). Với sản phẩm ngoài deal, bạn cứ mua qua link hoàn tiền rồi gửi mã đơn — admin sẽ đối chiếu báo cáo affiliate và duyệt số tiền hoàn thực tế cho bạn.</p></details>
     <p class="mt"><a class="btn" href="/">Về trang chủ</a></p>
     </div></main>`,
   });
@@ -676,7 +816,7 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
     body: `<main class="container">
     <div class="card"><div class="row">${user.avatar_url ? `<img class="avatar" src="${esc(user.avatar_url)}" alt="">` : ''}<div><b>Xin chào ${esc(user.name)}</b><br><span class="muted">${user.phone ? esc(user.phone) : 'Chưa có số điện thoại'}</span></div></div></div>
     ${walletStrip(wallet, settings)}
-    <div class="card"><div class="handbook"><span>📒 <b>Sổ tay hoàn tiền</b></span><span class="pill">Bạn nhận: ${Number(settings.customer_share || 80)}%</span><span class="pill">Rút từ: ${fmtVND(Number(settings.min_withdrawal || 20000))}</span><span class="pill">Sàn hỗ trợ: Shopee và TikTok Shop</span><a href="/quy-dinh">Xem đầy đủ →</a></div></div>
+    <div class="card"><div class="handbook"><span>📒 <b>Sổ tay hoàn tiền</b></span><span class="pill">Bạn nhận: ${Number(settings.customer_share || 80)}%</span><span class="pill">Rút từ: ${fmtVND(Number(settings.min_withdrawal || 20000))}</span><span class="pill">Sàn hỗ trợ: Shopee · TikTok Shop · Lazada (sắp có)</span><a href="/quy-dinh">Xem đầy đủ →</a></div></div>
     <div class="tabs">${tabsHtml}</div>
     ${section}
     </main>`,

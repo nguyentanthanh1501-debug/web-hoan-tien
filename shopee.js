@@ -52,7 +52,40 @@ async function resolveUrl(input) {
 }
 
 function isShopeeHost(host) {
-  return /(^|\.)shopee\.vn$/i.test(host) || /(^|\.)s\.shopee\.vn$/i.test(host);
+  return /(^|\.)shopee\.vn$/i.test(host) || /(^|\.)s\.shopee\.vn$/i.test(host) || /(^|\.)vn\.shp\.ee$/i.test(host);
+}
+
+// Shopee short-link hosts that must be resolved to the real URL first.
+function isShopeeShortHost(host) {
+  return /(^|\.)s\.shopee\.vn$/i.test(host) || /(^|\.)vn\.shp\.ee$/i.test(host);
+}
+
+function isTikTokHost(host) {
+  return /(^|\.)tiktok\.com$/i.test(host) || /(^|\.)vt\.tiktok\.com$/i.test(host);
+}
+
+function isLazadaHost(host) {
+  return /(^|\.)lazada\./i.test(host);
+}
+
+// Which shopping platform a link belongs to:
+// 'shopee' | 'tiktok' | 'lazada' | 'other' | null (blank / unparsable).
+// Used to show a friendly "coming soon" note for Lazada/TikTok instead of
+// a confusing error — the affiliate code only covers Shopee for now.
+function detectPlatform(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return null;
+  let url;
+  try {
+    url = new URL(raw.startsWith('http') ? raw : 'https://' + raw);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (isShopeeHost(host)) return 'shopee';
+  if (isTikTokHost(host)) return 'tiktok';
+  if (isLazadaHost(host)) return 'lazada';
+  return 'other';
 }
 
 // Convert one Shopee link. Returns { affiliate_url, resolved_url }.
@@ -70,9 +103,9 @@ async function convertShopeeLink(input, affiliateId) {
     throw new Error('Link này không phải link Shopee.');
   }
 
-  // Resolve short links (s.shopee.vn) to the real destination first.
+  // Resolve short links (s.shopee.vn, vn.shp.ee) to the real destination first.
   let resolved = url.toString();
-  if (/s\.shopee\.vn$/i.test(url.hostname)) {
+  if (isShopeeShortHost(url.hostname)) {
     resolved = await resolveUrl(url.toString());
   }
 
@@ -108,4 +141,4 @@ async function convertShopeeLink(input, affiliateId) {
   return { affiliate_url: out.toString(), resolved_url: resolved };
 }
 
-module.exports = { convertShopeeLink, resolveUrl, isShopeeHost };
+module.exports = { convertShopeeLink, resolveUrl, isShopeeHost, isTikTokHost, isLazadaHost, detectPlatform };
