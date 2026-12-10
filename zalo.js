@@ -13,34 +13,60 @@ const path = require('path');
 const AUTH_URL = 'https://oauth.zaloapp.com/v4/permission';
 const TOKEN_URL = 'https://oauth.zaloapp.com/v4/access_token';
 const PROFILE_URL = 'https://graph.zalo.me/v2.0/me';
-// Railway's DNS resolver returns a broken edge for oauth.zaloapp.com
-// (202.83.2.14, TCP times out), while public DNS returns 198.18.25.169,
-// which answers. Patch dns.lookup globally so every request in this
-// process (fetch, https) resolves oauth.zaloapp.com to the good edge.
-// This is more robust than a per-request `lookup` option, which behaves
-// differently across Node versions (v20 rejected it with
-// "Invalid IP address: undefined").
-const TOKEN_EDGE_IP = '198.18.25.169';
-const _origLookup = dns.lookup.bind(dns);
-dns.lookup = function (hostname, options, callback) {
-  if (typeof options === 'function') {
-    callback = options;
-    options = {};
-  }
-  if (typeof options === 'number') options = { family: options };
-  options = options || {};
-  if (hostname === 'oauth.zaloapp.com') {
-    // Node 20's https.request/fetch ask for ALL addresses (options.all)
-    // and expect an array of {address, family}. Returning a single
-    // string makes them fail with "Invalid IP address: undefined" —
-    // the exact error that broke Zalo login on Railway (Node 20).
-    if (options.all) {
-      return callback(null, [{ address: TOKEN_EDGE_IP, family: 4 }]);
+// Zalo's oauth edge IPs rotate every ~30s (short TTL), so NO IP is ever
+// hardcoded: 198.18.25.169 answered on 06/12 but was dead by 10/12, and
+// the live edge (202.83.2.14) takes ~8s to answer, so timeouts stay
+// generous (30s). Before each token exchange, resolve the CURRENT edge
+// IPs over DNS-over-HTTPS and connect to one of them via a per-request
+// `lookup` (shape-correct: array when Node asks for all:true, single
+// address otherwise — returning a string for all:true is what broke
+// login on Node 20 with "Invalid IP address: undefined"). When DoH is
+// unavailable, fall back to the system resolver.
+const TOKEN_HOST = 'oauth.zaloapp.com';
+const DOH_URLS = [
+  'https://dns.google/resolve?name=oauth.zaloapp.com&type=A',
+  'https://cloudflare-dns.com/dns-query?name=oauth.zaloapp.com&type=A',
+];
+
+async function resolveEdgeIps() {
+  for (const url of DOH_URLS) {
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/dns-json' },
+        signal: AbortSignal.timeout(5000),
+      });
+      const data = await res.json().catch(() => ({}));
+      const ips = (data.Answer || [])
+        .filter((a) => a.type === 1 && /^(\d+\.){3}\d+$/.test(a.data || ''))
+        .map((a) => a.data);
+      if (ips.length) return [...new Set(ips)];
+    } catch (e) {
+      console.error('zalo DoH failed for', url, ':', e.message);
     }
-    return callback(null, TOKEN_EDGE_IP, 4);
   }
-  return _origLookup(hostname, options, callback);
-};
+  return [];
+}
+
+// A dns.lookup function that answers oauth.zaloapp.com from the given
+// IPs and passes every other host to the system resolver.
+function lookupForIps(ips) {
+  const origLookup = dns.lookup.bind(dns);
+  return function (hostname, options, callback) {
+    if (typeof options === 'function') {
+      callback = options;
+      options = {};
+    }
+    if (typeof options === 'number') options = { family: options };
+    options = options || {};
+    if (hostname === TOKEN_HOST) {
+      if (options.all) {
+        return callback(null, ips.map((ip) => ({ address: ip, family: 4 })));
+      }
+      return callback(null, ips[0], 4);
+    }
+    return origLookup(hostname, options, callback);
+  };
+}
 
 // Build the callback URL exactly once from a single origin.
 // Priority: ZALO_CALLBACK_URL env > PUBLIC_URL env > request origin.
@@ -95,19 +121,19 @@ async function fetchWithRetry(url, options, attempts) {
   throw lastErr;
 }
 
-// POST via https.request (not fetch): https.request resolves the host
-// through dns.lookup, which is patched above to the working edge.
-// fetch (undici) ignores that patch on Node 20, so it keeps hitting the
-// broken edge and failing with "fetch failed".
-function postTokenRequest(appId, appSecret, code) {
+// POST via https.request. An optional `lookup` (from lookupForIps)
+// pins the connection to freshly resolved edge IPs; without it the
+// system resolver is used.
+function postTokenRequest(appId, appSecret, code, lookup) {
   return new Promise((resolve, reject) => {
     const body = new URLSearchParams({ app_id: appId, app_secret: appSecret, code }).toString();
     const req = https.request(
       {
-        hostname: 'oauth.zaloapp.com',
+        hostname: TOKEN_HOST,
         port: 443,
         path: '/v4/access_token',
         method: 'POST',
+        lookup,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           'Content-Length': Buffer.byteLength(body),
@@ -134,9 +160,19 @@ function postTokenRequest(appId, appSecret, code) {
 
 async function exchangeCode(appId, appSecret, code) {
   let lastErr = null;
+  let cachedIps = null;
+  let cacheAt = 0;
   for (let i = 0; i < 3; i++) {
     try {
-      const { status, data } = await postTokenRequest(appId, appSecret, code);
+      // Fresh edge IPs per attempt (Zalo rotates them every ~30s). On a
+      // failed attempt the cache is dropped so the next attempt
+      // re-resolves instead of retrying a dead edge.
+      if (!cachedIps || Date.now() - cacheAt > 20000) {
+        cachedIps = await resolveEdgeIps().catch(() => []);
+        cacheAt = Date.now();
+      }
+      const lookup = cachedIps.length ? lookupForIps(cachedIps) : undefined;
+      const { status, data } = await postTokenRequest(appId, appSecret, code, lookup);
       if (status !== 200 || !data.access_token) {
         const msg = data.error_description || data.error_name || data.error || `Zalo trả về lỗi HTTP ${status}`;
         throw new Error('Zalo không cấp được mã đăng nhập: ' + msg);
@@ -144,6 +180,7 @@ async function exchangeCode(appId, appSecret, code) {
       return data.access_token;
     } catch (e) {
       lastErr = e;
+      cachedIps = null;
       // A Zalo API error (not a network error) must not be retried.
       if (e.message.startsWith('Zalo không cấp được mã đăng nhập')) throw e;
       console.error(`zalo token attempt ${i + 1}/3 failed:`, e.message);
@@ -194,4 +231,5 @@ module.exports = {
   exchangeCode,
   getProfile,
   saveAvatar,
+  resolveEdgeIps,
 };

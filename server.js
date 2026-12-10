@@ -92,6 +92,20 @@ app.get('/api/diag-zalo', asyncHandler(async (req, res) => {
     const t = await r.text();
     return 'HTTP ' + r.status + ' ' + t.slice(0, 120);
   });
+  await check('token_exchange', async () => {
+    // Exercises the real login path (DoH-resolved edge IPs + https.request).
+    // Fake credentials must fail at Zalo's API level — reaching that error
+    // proves the transport works; a network error means login is broken.
+    try {
+      await zalo.exchangeCode('x', 'y', 'z');
+      return 'unexpected success with fake credentials';
+    } catch (e) {
+      if (e.message.startsWith('Zalo không cấp được mã đăng nhập')) {
+        return 'transport OK — Zalo API answered: ' + e.message.slice(0, 100);
+      }
+      throw e;
+    }
+  });
   await check('graph_endpoint', async () => {
     const r = await fetch('https://graph.zalo.me/v2.0/me?access_token=x&fields=id,name', {
       signal: AbortSignal.timeout(20000),
@@ -99,10 +113,9 @@ app.get('/api/diag-zalo', asyncHandler(async (req, res) => {
     const t = await r.text();
     return 'HTTP ' + r.status + ' ' + t.slice(0, 120);
   });
-  await check('dns_oauth_patched', async () => {
-    const dns = require('dns').promises;
-    const a = await dns.lookup('oauth.zaloapp.com');
-    return a.address + ' (family ' + a.family + ') — patched lookup should return 198.18.25.169';
+  await check('doh_edge', async () => {
+    const ips = await zalo.resolveEdgeIps();
+    return ips.length ? ips.join(', ') : 'DoH returned no edge IPs';
   });
   res.json(out);
 }));
