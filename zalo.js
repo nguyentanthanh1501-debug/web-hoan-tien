@@ -126,7 +126,15 @@ async function fetchWithRetry(url, options, attempts) {
 // system resolver is used.
 function postTokenRequest(appId, appSecret, code, lookup) {
   return new Promise((resolve, reject) => {
-    const body = new URLSearchParams({ app_id: appId, app_secret: appSecret, code }).toString();
+    const body = new URLSearchParams({
+      app_id: appId,
+      app_secret: appSecret,
+      code,
+      // Zalo requires grant_type=authorization_code; without it the API
+      // answers "Invalid grant type" (this was hidden behind the network
+      // errors until the transport started working on 10/12).
+      grant_type: 'authorization_code',
+    }).toString();
     const req = https.request(
       {
         hostname: TOKEN_HOST,
