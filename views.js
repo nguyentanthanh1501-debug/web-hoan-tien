@@ -978,8 +978,8 @@ function adminPage(admin, settings) {
       <label>App ID</label>
       <input id="stZaloId" value="${esc(settings.zalo_app_id || '')}">
       <label>App Secret</label>
-      <input id="stZaloSecret" type="password" placeholder="${settings.zalo_secret_set ? '•••••••• (đã lưu — để trống nếu không đổi)' : 'Dán App Secret từ developers.zalo.me'}">
-      <p class="hint">${settings.zalo_secret_set ? 'App Secret đã được lưu — đăng nhập Zalo đang bật.' : 'Chưa có App Secret — đăng nhập Zalo chưa bật.'}</p>
+      <div class="row"><input id="stZaloSecret" type="password" autocomplete="new-password" placeholder="${settings.zalo_secret_set ? '•••••••• (đã lưu — để trống nếu không đổi)' : 'Dán App Secret từ developers.zalo.me'}" style="flex:1"><button class="btn small" type="button" onclick="const i=document.getElementById('stZaloSecret'); i.type = i.type==='password' ? 'text' : 'password'; this.textContent = i.type==='password' ? 'Hiện' : 'Ẩn';">Hiện</button></div>
+      <p class="hint">${settings.zalo_secret_set ? 'App Secret đã được lưu — đăng nhập Zalo đang bật. Bấm "Hiện" để xem lại secret trước khi lưu.' : 'Chưa có App Secret — đăng nhập Zalo chưa bật.'}</p>
       <label>Callback URL (đăng ký địa chỉ này trong app Zalo, mục "Đăng nhập bằng Zalo")</label>
       <div class="row"><input id="cbUrl" readonly value="${esc(callbackUrl)}" style="flex:1"><button class="btn small" type="button" onclick="navigator.clipboard.writeText(document.getElementById('cbUrl').value).then(()=>{this.textContent='Đã chép ✓'})">Chép</button></div>
       <div class="mt"><button class="btn" type="submit">Lưu cài đặt</button></div>
