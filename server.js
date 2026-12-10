@@ -106,6 +106,24 @@ app.get('/api/diag-zalo', asyncHandler(async (req, res) => {
       throw e;
     }
   });
+  await check('token_exchange_stored', async () => {
+    // Same token exchange, but with the REAL stored App ID/Secret and a
+    // fake code. If Zalo rejects only the fake code, the stored secret is
+    // correct; if it rejects the secret, the stored secret is wrong.
+    // (Never reveals the secret itself.)
+    const s = await settings.getSettings();
+    if (!s.zalo_app_id || !s.zalo_app_secret) throw new Error('Zalo App ID/Secret chưa được lưu trong Cài đặt.');
+    try {
+      await zalo.exchangeCode(s.zalo_app_id, s.zalo_app_secret, 'diag-fake-code-0000');
+      return 'unexpected success with a fake code';
+    } catch (e) {
+      const m = e.message || '';
+      if (/secret/i.test(m)) throw new Error('stored App Secret bị Zalo từ chối: ' + m.slice(0, 120));
+      if (/grant/i.test(m)) throw new Error('grant_type problem: ' + m.slice(0, 120));
+      if (/app.?id/i.test(m)) throw new Error('App ID problem: ' + m.slice(0, 120));
+      return 'stored App ID + Secret được Zalo chấp nhận (chỉ mã giả bị từ chối): ' + m.slice(0, 120);
+    }
+  });
   await check('graph_endpoint', async () => {
     const r = await fetch('https://graph.zalo.me/v2.0/me?access_token=x&fields=id,name', {
       signal: AbortSignal.timeout(20000),
