@@ -27,7 +27,16 @@ dns.lookup = function (hostname, options, callback) {
     callback = options;
     options = {};
   }
+  if (typeof options === 'number') options = { family: options };
+  options = options || {};
   if (hostname === 'oauth.zaloapp.com') {
+    // Node 20's https.request/fetch ask for ALL addresses (options.all)
+    // and expect an array of {address, family}. Returning a single
+    // string makes them fail with "Invalid IP address: undefined" —
+    // the exact error that broke Zalo login on Railway (Node 20).
+    if (options.all) {
+      return callback(null, [{ address: TOKEN_EDGE_IP, family: 4 }]);
+    }
     return callback(null, TOKEN_EDGE_IP, 4);
   }
   return _origLookup(hostname, options, callback);
