@@ -43,6 +43,10 @@ const db = require('./db');
 // muse.ai link — users should not see it).
 const FORM_LINK = 'https://is.gd/lNPNXf';
 
+// HUB uniform registration form (WinCommerce Southern Admin).
+// Keyword "đồng phục" gets this link + short instructions.
+const UNIFORM_FORM_LINK = 'https://nguyentanthanh1501-debug.github.io/form-dk-dong-phuc-hub/';
+
 // The fetch implementation is swappable so tests can stub the Telegram
 // Bot API without touching the network.
 let httpFetch = fetch;
@@ -82,11 +86,25 @@ const GUIDE_BODY =
   '4. Nộp phiếu cho Ban quản lý tòa nhà — có 2 cách:\n' +
   '   • Cách 1: nộp trực tiếp tại văn phòng Ban quản lý, tầng 4 tòa nhà mPlaza, trong giờ hành chính.\n' +
   '   • Cách 2 (không khuyến khích): gửi bản scan phiếu cho Phòng Hành chính để Hành chính gửi yêu cầu cho Ban quản lý.\n\n' +
-  'Bạn cần hỗ trợ thêm thì nhắn lại giúp mình nhé!';
+  'Bạn cần hỗ trợ thêm thì nhắn lại giúp mình nhé!\n\n' +
+  '👕 HUB cần đăng ký đồng phục thì nhắn "đồng phục" để nhận link đăng ký nhé.';
+
+const UNIFORM_GUIDE =
+  'HUB đăng ký đồng phục qua link này nhé:\n' +
+  '👉 ' + UNIFORM_FORM_LINK + '\n\n' +
+  'Cách đăng ký:\n' +
+  '1. Chọn mã/tên HUB, nhập người liên hệ, SĐT và địa chỉ giao hàng\n' +
+  '2. Chọn dòng áo (WinMart+ / Winlife / Win ON), chọn Áo Thun Nam và/hoặc Nữ\n' +
+  '3. Nhập tồn kho tại HUB và số lượng đăng ký theo từng size M–5XL\n' +
+  '4. Bấm "Gửi đăng ký", in đơn đặt hàng để ký xác nhận\n\n' +
+  'Hành chính sẽ duyệt đơn và gửi nhà cung cấp. Bạn cần hỗ trợ thêm thì nhắn lại giúp mình nhé!';
 
 function buildReply(text) {
   const lower = String(text || '').toLowerCase();
   const head = 'Chào bạn, mình là bot của Bộ phận Hành chính tòa nhà mPlaza 🏢\n\n';
+  if (lower.includes('đồng phục') || lower.includes('dong phuc')) {
+    return head + UNIFORM_GUIDE;
+  }
   if (lower.includes('nhà thầu') || lower.includes('nha thau')) {
     return head +
       'Bạn cần đăng ký nhà thầu vào thi công thì dùng Phiếu đăng ký nhà thầu (PMF-054) trong link dưới đây nhé.\n\n' +
@@ -154,4 +172,4 @@ function handleWebhook(req, res, deps) {
   );
 }
 
-module.exports = { handleWebhook, processUpdate, setHttpFetch, buildReply, FORM_LINK };
+module.exports = { handleWebhook, processUpdate, setHttpFetch, buildReply, FORM_LINK, UNIFORM_FORM_LINK };
