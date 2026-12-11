@@ -46,6 +46,7 @@ const FORM_LINK = 'https://is.gd/lNPNXf';
 // HUB uniform registration form (WinCommerce Southern Admin).
 // Keyword "đồng phục" gets this link + short instructions.
 const UNIFORM_FORM_LINK = 'https://nguyentanthanh1501-debug.github.io/form-dk-dong-phuc-hub/';
+const UNIFORM_API = 'https://script.google.com/macros/s/AKfycbzHcWhwrjszil5mvamD5LNIz3wPBKIC71ObbxycdVEznNudAMO_W5ytvgWuWEZDVJbnbA/exec';
 
 // The fetch implementation is swappable so tests can stub the Telegram
 // Bot API without touching the network.
@@ -97,7 +98,49 @@ const UNIFORM_GUIDE =
   '2. Chọn dòng áo (WinMart+ / Winlife / Win ON), chọn Áo Thun Nam và/hoặc Nữ\n' +
   '3. Nhập tồn kho tại HUB và số lượng đăng ký theo từng size M–5XL\n' +
   '4. Bấm "Gửi đăng ký", in đơn đặt hàng để ký xác nhận\n\n' +
-  'Hành chính sẽ duyệt đơn và gửi nhà cung cấp. Bạn cần hỗ trợ thêm thì nhắn lại giúp mình nhé!';
+  'Hành chính sẽ duyệt đơn và gửi nhà cung cấp.\n\n' +
+  '📦 Kiểm tra tồn kho: nhắn "tồn kho <mã HUB>", ví dụ: tồn kho 3234\n\n' +
+  'Bạn cần hỗ trợ thêm thì nhắn lại giúp mình nhé!';
+
+// HUB nhắn "tồn kho <mã HUB>" -> bot tra tồn kho đồng phục của HUB và báo lại.
+async function buildInventoryReply(text) {
+  const m = String(text || '').match(/(?:tồn kho|ton kho)\s*([A-Za-z0-9]+)?/i);
+  if (!m) return null;
+  const head = 'Chào bạn, mình là bot của Bộ phận Hành chính tòa nhà mPlaza 🏢\n\n';
+  const ma = (m[1] || '').trim();
+  if (!ma) {
+    return head + 'Bạn nhắn theo mẫu "tồn kho <mã HUB>" để mình tra tồn kho đồng phục nhé. Ví dụ: tồn kho 3234';
+  }
+  try {
+    const [resTK, resHub] = await Promise.all([
+      httpFetch(UNIFORM_API + '?action=tonkho&hub=' + encodeURIComponent(ma), { signal: AbortSignal.timeout(20000) }),
+      httpFetch(UNIFORM_API + '?action=hubs', { signal: AbortSignal.timeout(20000) }),
+    ]);
+    const dataTK = await resTK.json();
+    const dataHub = await resHub.json().catch(() => ({}));
+    const hub = (dataHub.hubs || []).find((h) => String(h.ma).trim().toLowerCase() === ma.toLowerCase());
+    if (!hub) return head + 'Mình không tìm thấy HUB mã "' + ma + '". Bạn kiểm tra lại mã HUB rồi nhắn lại nhé.';
+    const items = dataTK.tonkho || dataTK.items || [];
+    if (!items.length) {
+      return head + '📦 Tồn kho đồng phục — ' + hub.ten + ' (mã ' + hub.ma + ')\n\nHUB chưa có dữ liệu tồn kho. HUB đăng ký đồng phục và nhập tồn kho tại link này nhé:\n👉 ' + UNIFORM_FORM_LINK;
+    }
+    const sizes = ['M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'];
+    const byLoai = {};
+    for (const it of items) {
+      if (!byLoai[it.loaiAo]) byLoai[it.loaiAo] = {};
+      byLoai[it.loaiAo][it.size] = Number(it.tonKho) || 0;
+    }
+    let tong = 0;
+    const lines = Object.keys(byLoai).map((loai) => {
+      const parts = sizes.filter((s) => byLoai[loai][s] != null).map((s) => { tong += byLoai[loai][s]; return s + ': ' + byLoai[loai][s]; });
+      return '• ' + loai + '\n  ' + parts.join(' | ');
+    });
+    return head + '📦 Tồn kho đồng phục — ' + hub.ten + ' (mã ' + hub.ma + ')\n\n' + lines.join('\n') + '\n\nTổng tồn kho: ' + tong + ' áo.\nSố liệu theo lần cập nhật gần nhất của HUB/Hành chính.';
+  } catch (e) {
+    console.error('admin bot inventory error:', e.message);
+    return head + 'Mình chưa tra được tồn kho lúc này, bạn thử lại sau ít phút nhé.';
+  }
+}
 
 function buildReply(text) {
   const lower = String(text || '').toLowerCase();
@@ -135,7 +178,7 @@ async function processUpdate(update, deps) {
   const chatId = chat.id;
   const chatTitle = chat.title || '';
   const senderId = msg.from && msg.from.id != null ? String(msg.from.id) : '';
-  const reply = buildReply(text);
+  const reply = (await buildInventoryReply(text)) || buildReply(text);
 
   try {
     await sendMessage(chatId, reply, msg.message_id);
@@ -172,4 +215,4 @@ function handleWebhook(req, res, deps) {
   );
 }
 
-module.exports = { handleWebhook, processUpdate, setHttpFetch, buildReply, FORM_LINK, UNIFORM_FORM_LINK };
+module.exports = { handleWebhook, processUpdate, setHttpFetch, buildReply, buildInventoryReply, FORM_LINK, UNIFORM_FORM_LINK };
