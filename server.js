@@ -9,6 +9,7 @@ const shopee = require('./shopee');
 const zalo = require('./zalo');
 const messenger = require('./messenger');
 const telegram = require('./telegram');
+const zalobot = require('./zalobot');
 const admin = require('./admin');
 const views = require('./views');
 
@@ -185,6 +186,12 @@ app.get('/api/admin/messenger-messages', auth.requireAdmin, asyncHandler(async (
 // Shopee counts the commission. Private 1-1 chats are ignored on
 // purpose — Shopee does NOT count commission for links sent privately.
 app.post('/webhook/telegram', (req, res) => telegram.handleWebhook(req, res, messengerDeps(req)));
+
+// ---------- Zalo group bot ----------
+// Public Zalo group: customers @mention the bot with a product link,
+// bot answers in the group (public). Private chats ignored (Shopee
+// does not count commission for private links).
+app.post('/webhook/zalo', (req, res) => zalobot.handleWebhook(req, res, messengerDeps(req)));
 
 // ---------- Telegram bot "Chuyên Viên Hành Chính mPlaza" ----------
 // Admin bot for the mPlaza building: answers PRIVATE 1-1 chats (and
