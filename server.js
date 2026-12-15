@@ -192,6 +192,8 @@ app.post('/webhook/telegram', (req, res) => telegram.handleWebhook(req, res, mes
 // bot answers in the group (public). Private chats ignored (Shopee
 // does not count commission for private links).
 app.post('/webhook/zalo', (req, res) => zalobot.handleWebhook(req, res, messengerDeps(req)));
+// Debug: env presence (booleans only) + last webhook event outcome.
+app.get('/api/zalo-bot-status', (req, res) => res.json({ ok: true, ...zalobot.status() }));
 
 // ---------- Telegram bot "Chuyên Viên Hành Chính mPlaza" ----------
 // Admin bot for the mPlaza building: answers PRIVATE 1-1 chats (and
