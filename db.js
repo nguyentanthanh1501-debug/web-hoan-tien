@@ -18,6 +18,11 @@ if (process.env.DATABASE_URL) {
     max: 10,
   });
 } else {
+  // pg-mem is a production dependency on purpose: Railway builds with
+  // `npm ci --omit=dev`, so a missing DATABASE_URL must not crash boot.
+  // Fallback DB is ephemeral — link Postgres DATABASE_URL on Railway
+  // (Variables -> Add Reference -> Postgres.DATABASE_URL) for real data.
+  console.warn('WARNING: DATABASE_URL not set — using in-memory pg-mem (data lost on restart).');
   const { newDb } = require('pg-mem');
   const mem = newDb();
   const adapters = mem.adapters.createPg();
