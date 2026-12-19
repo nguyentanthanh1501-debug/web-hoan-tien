@@ -200,7 +200,7 @@ function layout({ title, user, body, settings, active }) {
     : `<a class="btn block" href="/dang-nhap">Đăng nhập</a><p class="hint" style="text-align:center">Chưa có tài khoản? <a href="/dang-nhap?tab=register">Đăng ký ngay</a></p>`;
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="zalo-platform-site-verification" content="QyUx1kdH2oupfjuBzBTB8GEt_pdlmYrdCpSn" />
+<meta name="zalo-platform-site-verification" content="H_gxESRuOJuNzR45w_qU913tdopyWarmCZWv" />
 <title>${esc(title)} — Hoàn Tiền Mua Sắm Online</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
