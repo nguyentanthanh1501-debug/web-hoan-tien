@@ -94,8 +94,8 @@ a{color:var(--purple);text-decoration:none}
 .btn.small{padding:5px 10px;font-size:12px;border-radius:8px;box-shadow:none}
 .btn.block{width:100%}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.card{background:#fff;border:1px solid rgba(109,40,217,.12);border-radius:20px;padding:20px;margin:18px 0;box-shadow:0 10px 28px rgba(46,16,101,.12)}
-.card h2{font-size:20px;margin-bottom:12px;color:var(--dark)}
+.card{background:#fff;border:1px solid rgba(109,40,217,.12);border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 10px 28px rgba(46,16,101,.12)}
+.card h2{font-size:17px;margin-bottom:8px;color:var(--dark)}
 .card h3{font-size:16px;margin:14px 0 8px}
 label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px}
 input,select,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;background:#fff}
@@ -905,7 +905,7 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
     user,
     settings,
     body: `<main class="container">
-    <div class="card" style="padding:12px 16px;margin:10px 0"><div class="row">${user.avatar_url ? `<img class="avatar" src="${esc(user.avatar_url)}" alt="">` : ''}<div><b>Xin chào ${esc(user.name)}</b><br><span class="muted">${user.phone ? esc(user.phone) : 'Chưa có số điện thoại'}</span></div></div></div>
+    <div class="card" style="padding:10px 14px;margin:10px 0;width:fit-content;max-width:100%"><div class="row">${user.avatar_url ? `<img class="avatar" src="${esc(user.avatar_url)}" alt="">` : ''}<div><b>Xin chào ${esc(user.name)}</b><br><span class="muted">${user.phone ? esc(user.phone) : 'Chưa có số điện thoại'}</span></div></div></div>
     ${walletStrip(wallet, settings)}
     <div class="card"><div class="handbook"><span>📒 <b>Sổ tay hoàn tiền</b></span><span class="pill">Bạn nhận: ${Number(settings.customer_share || 80)}%</span><span class="pill">Rút từ: ${fmtVND(Number(settings.min_withdrawal || 20000))}</span><span class="pill">Sàn hỗ trợ: Shopee · TikTok Shop · Lazada (sắp có)</span><a href="/quy-dinh">Xem đầy đủ →</a></div></div>
     <div class="tabs">${tabsHtml}</div>
