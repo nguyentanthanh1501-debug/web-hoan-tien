@@ -204,7 +204,8 @@ async function getProfile(accessToken) {
   const res = await fetchWithRetry(u.toString(), { headers: { access_token: accessToken } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.id) {
-    throw new Error('Không đọc được thông tin tài khoản Zalo.');
+    const detail = data.error_description || data.message || data.error_name || data.error || res.status;
+    throw new Error('Không đọc được thông tin tài khoản Zalo: ' + detail);
   }
   return {
     id: String(data.id),
