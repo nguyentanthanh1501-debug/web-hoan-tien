@@ -728,6 +728,7 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
           <div class="row"><b>Mã đơn ${esc(o.order_code)}</b><span class="badge b-${cls}">${label}</span>
           <span style="margin-left:auto">${cash}</span></div>
           <p class="muted">Tổng tiền ${fmtVND(o.total)}${o.deal_title ? ` · Deal: ${esc(o.deal_title)}` : ''}</p>
+          ${o.status === 'pending' ? `<div class="mt"><button class="btn small ghost" type="button" onclick="editOrderLink(${o.id})">Bổ sung link sản phẩm</button></div>` : ''}
           ${orderSteps(o)}
         </div>`;
         }).join('')
@@ -782,6 +783,15 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
       if (savedUrl) estCashback();
     } catch (e) {}
     
+    async function editOrderLink(id){
+      const url = prompt('Dán link sản phẩm Shopee bạn đã mua để web tự tính tiền hoàn:');
+      if (!url) return;
+      const r = await fetch('/api/orders/product-link', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id, product_url: url }) });
+      const d = await r.json();
+      if (!d.ok) return alert(d.error);
+      alert('Tiền hoàn ước tính: ' + d.cashback.toLocaleString('vi-VN') + 'đ');
+      location.reload();
+    }
     async function submitOrder(e){ e.preventDefault();
       const r = await fetch('/api/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ order_code: document.getElementById('odCode').value, total: document.getElementById('odTotal').value, product_url: document.getElementById('odProductUrl').value }) });
       const d = await r.json();

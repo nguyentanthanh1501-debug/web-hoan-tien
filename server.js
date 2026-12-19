@@ -717,6 +717,24 @@ app.post('/api/orders', auth.requireAuth, asyncHandler(async (req, res) => {
   });
 }));
 
+app.post('/api/orders/product-link', auth.requireAuth, asyncHandler(async (req, res) => {
+  const id = Number(req.body.id);
+  const productUrl = String(req.body.product_url || '').trim();
+  if (!productUrl) return apiError(res, 400, 'Bạn dán link sản phẩm Shopee nhé.');
+  const order = await db.one('SELECT * FROM orders WHERE id = $1 AND user_id = $2', [id, req.user.id]);
+  if (!order) return apiError(res, 404, 'Không tìm thấy đơn này.');
+  if (order.status !== 'pending') return apiError(res, 400, 'Đơn này đã được xử lý rồi.');
+  const s = await settings.getSettings();
+  const conv = await shopee.convertShopeeLink(productUrl, s.affiliate_id || 'an_17332580339');
+  const info = await telegram.fetchProductData(conv.resolved_url);
+  if (!info || !info.commission) return apiError(res, 400, 'Web chưa tra được hoa hồng của sản phẩm này, admin sẽ đối chiếu giúp bạn nhé.');
+  const price = Number(info.price) || 0;
+  const gross = Math.round(Number(info.commission) * (price > 0 ? Number(order.total) / price : 1));
+  const cashback = settings.calcCustomerCashback(gross, s);
+  await db.query('UPDATE orders SET product_url = $2, gross_commission = $3, cashback = $4 WHERE id = $1', [id, productUrl, gross, cashback]);
+  res.json({ ok: true, cashback });
+}));
+
 app.get('/api/withdrawals', auth.requireAuth, asyncHandler(async (req, res) => {
   const rows = await db.all(
     'SELECT * FROM withdrawals WHERE user_id = $1 ORDER BY created_at DESC',
