@@ -753,7 +753,7 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
         <label>Mã đơn hàng Shopee</label>
         <input id="odCode" required placeholder="Ví dụ: 261202RG9MMCP1">
         <label>Tổng tiền đơn (đ)</label>
-        <input id="odTotal" required type="number" min="1000" step="1000" placeholder="Ví dụ: 500000">
+        <input id="odTotal" required type="number" min="1" step="1" placeholder="Ví dụ: 500000">
         <label>Link sản phẩm Shopee (để web tự tính tiền hoàn)</label>
         <input id="odProductUrl" type="text" inputmode="url" placeholder="Dán link sản phẩm bạn đã mua">
         <p class="hint" id="odEstimate"></p>
