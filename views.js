@@ -215,9 +215,22 @@ function layout({ title, user, body, settings, active }) {
 <title>${esc(title)} — Hoàn Tiền Mua Sắm Online</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
-<style>${CSS}</style></head>
+<style>${CSS}
+.theme-btn{position:fixed;top:8px;right:12px;z-index:70;border:1px solid var(--line);background:#fff;color:var(--dark);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(46,16,101,.18)}
+html[data-theme="dark"]{--ink:#f3f0ff;--muted:#c4b5fd;--line:#3b2d63;--dark:#ede9fe}
+html[data-theme="dark"] body{background:linear-gradient(180deg,#17112e 0%,#241547 55%,#2e1065 100%);color:var(--ink)}
+html[data-theme="dark"] .card,html[data-theme="dark"] .sidebar,html[data-theme="dark"] .menu-btn{background:#241547;color:var(--ink)}
+html[data-theme="dark"] .theme-btn{background:#2e1065;color:#fff;border-color:#4c1d95}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background:#17112e;color:#fff;border-color:#4c1d95}
+html[data-theme="dark"] .snav a{color:var(--ink)}
+html[data-theme="dark"] .snav a:hover{background:#2e1065}
+html[data-theme="dark"] table th,html[data-theme="dark"] table td{border-color:#3b2d63}
+html[data-theme="dark"] .muted,html[data-theme="dark"] .hint{color:#c4b5fd}
+html[data-theme="dark"] .hero-conv .card p{color:#ddd6fe}
+</style><script>try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t;else if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.dataset.theme="dark"}catch(e){}</script></head>
 <body>
 <div class="app">
+<button class="theme-btn" id="themeBtn" type="button">🌙 Tối</button>
 <button class="menu-btn" id="menuBtn" type="button" aria-label="Mở menu"><span class="burger">☰</span> Hoàn Tiền <span style="color:var(--purple)">Mua Sắm Online</span></button>
 <div class="menu-overlay" id="menuOverlay"></div>
 <aside class="sidebar" id="sidebar">
@@ -231,6 +244,7 @@ ${body}
 </div>
 </div>
 <script>
+(function(){var tb=document.getElementById('themeBtn');function label(){tb.textContent=document.documentElement.dataset.theme==='dark'?'☀️ Sáng':'🌙 Tối'}label();tb.addEventListener('click',function(){var next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;try{localStorage.setItem('theme',next)}catch(e){}label()});})();
 (function(){var b=document.getElementById('menuBtn'),s=document.getElementById('sidebar'),o=document.getElementById('menuOverlay');if(!b||!s||!o)return;function close(){s.classList.remove('open');o.classList.remove('open')}b.addEventListener('click',function(){s.classList.add('open');o.classList.add('open')});o.addEventListener('click',close);s.querySelectorAll('a').forEach(function(a){a.addEventListener('click',close)});})();
 </script>
 </body></html>`;
