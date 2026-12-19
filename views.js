@@ -45,7 +45,7 @@ function orderStatusLabel(o) {
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--purple:#6d28d9;--purple2:#8b5cf6;--deep:#4c1d95;--deepest:#3b0764;--dark:#2e1065;--ink:#17112e;--muted:#5f5a72;--line:#e5e7eb;--bg:#c4b5fd;--gold:#f59e0b;--gold2:#fbbf24;--gold-deep:#b45309;--green:#16a34a;--amber:#d97706;--red:#dc2626}
-body{font-family:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:linear-gradient(180deg,#d6c2fb 0%,#c4b5fd 55%,#b3a1f7 100%);background-attachment:fixed;color:var(--ink);line-height:1.55}
+body{font-family:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:radial-gradient(circle at 8% 12%,rgba(251,191,36,.55) 0 90px,transparent 91px),radial-gradient(circle at 92% 18%,rgba(255,255,255,.65) 0 120px,transparent 121px),radial-gradient(circle at 85% 78%,rgba(139,92,246,.45) 0 150px,transparent 151px),radial-gradient(circle at 12% 88%,rgba(244,114,182,.35) 0 110px,transparent 111px),linear-gradient(180deg,#e9d5ff 0%,#c4b5fd 55%,#a78bfa 100%);background-attachment:fixed;color:var(--ink);line-height:1.55}
 a{color:var(--purple);text-decoration:none}
 .container{max-width:960px;margin:0 auto;padding:0 16px}
 .app{display:block;min-height:100vh}
