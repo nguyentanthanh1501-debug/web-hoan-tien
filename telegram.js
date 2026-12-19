@@ -196,7 +196,8 @@ async function processUpdate(update, deps) {
     if (urls.length === 0) {
       return null; // no link — stay silent, don't spam the group
     }
-    replies = await buildLinkReplies(urls, deps);
+    const senderName = [msg.from && msg.from.first_name, msg.from && msg.from.last_name].filter(Boolean).join(' ');
+    replies = await buildLinkReplies(urls, deps, { senderName });
     if (replies.length === 0) {
       replies = [
         'Mình chưa đổi được link này ạ. Bạn kiểm tra lại giúp mình nhé: link phải là link SẢN PHẨM trên Shopee hoặc TikTok Shop (bot không nhận link video). Bạn gửi lại link khác giúp mình nha!',
@@ -225,7 +226,7 @@ async function processUpdate(update, deps) {
 
 // Build one bot reply per convertible link (reference rule: up to 5
 // links per message, each answered separately).
-async function buildLinkReplies(urls, deps) {
+async function buildLinkReplies(urls, deps, context = {}) {
   const out = [];
   const s = await deps.settings.getSettings();
   const affiliateId = s.affiliate_id || 'an_17332580339';
@@ -255,7 +256,20 @@ async function buildLinkReplies(urls, deps) {
         }
         const short = await deps.getOrCreateShortLink(conv.affiliate_url, title);
         const shortUrl = deps.origin() + '/s/' + short.code;
-        out.push(deps.buildBotReply({ title, shortUrl, estimate }));
+        let hadOtherAffiliate = false;
+        try {
+          const ru = new URL(conv.resolved_url);
+          const src = ru.searchParams.get('utm_source') || ru.searchParams.get('mmp_pid') || '';
+          hadOtherAffiliate = !!src && src !== affiliateId;
+        } catch { /* ignore */ }
+        out.push(deps.buildBotReply({
+          title,
+          shortUrl,
+          estimate,
+          senderName: context.senderName || '',
+          hadOtherAffiliate,
+          price: deal && deal.price ? Number(deal.price) : null,
+        }));
       } else if (isTikTokHostName(hostOf(resolved))) {
         // TikTok Shop: rebuild Nguyễn's affiliate link from the product
         // ID + his identifiers (u_code / user_id / unique_id). Before

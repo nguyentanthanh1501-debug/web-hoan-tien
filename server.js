@@ -263,21 +263,35 @@ function productTitleFromUrl(urlStr) {
   }
 }
 
-// Exact bot reply format (Săn Hoàn Tiền reference).
-function buildBotReply({ title, shortUrl, estimate }) {
-  const lines = ['Link hoàn tiền đây ạ ✨', title, shortUrl];
+// Bot reply format modelled on the Sổ Hoàn Tiền reference Nguyễn sent
+// 19/12/2026. Price/commission lines only appear when real deal data is
+// available — never invent a price or commission amount.
+function buildBotReply({ title, shortUrl, estimate, senderName, hadOtherAffiliate, price }) {
+  const lines = [];
+  lines.push(senderName ? `Hi @${senderName}, link của bạn đây ✨` : 'Link hoàn tiền đây ạ ✨');
+  if (hadOtherAffiliate) {
+    lines.push('', '🔄 Link này đang gắn mã giới thiệu của người khác. Mình đã đổi sang link hoàn tiền cho bạn.');
+  }
+  lines.push('', `🛍️ ${title}`);
+  if (price) {
+    lines.push(`💵 Giá: ${Number(price).toLocaleString('vi-VN')}đ (chưa áp voucher)`);
+  }
+  lines.push('', '1️⃣ MUA THEO CÁCH THƯỜNG');
   if (estimate && estimate.amount) {
-    lines.push(`💰 Hoàn tiền ước tính: ~${estimate.amount.toLocaleString('vi-VN')}đ`);
+    lines.push(`🎁 Hoa hồng dự kiến: ${estimate.amount.toLocaleString('vi-VN')}đ`);
   } else if (estimate && estimate.ratePct) {
-    lines.push(`💰 Hoàn tiền ước tính: ~${estimate.ratePct}% giá trị đơn`);
+    lines.push(`🎁 Hoa hồng dự kiến: ~${estimate.ratePct}% giá trị đơn`);
   } else {
-    lines.push('💰 Hoàn tiền ước tính: sẽ chốt theo giá sau khi áp mã giảm giá');
+    lines.push('🎁 Hoa hồng dự kiến: sẽ chốt theo giá sau khi áp mã giảm giá');
   }
   lines.push(
-    '🌟 Số tiền hoàn thực tế sẽ chốt theo giá sau khi áp mã giảm giá nha ạ.',
-    '⚠️ Mẹo nhỏ để không bị rớt hoàn tiền:',
-    '1️⃣ Làm sạch giỏ: Nếu đã có sẵn món này trong giỏ, nhớ xoá đi và thoát hẳn app Shopee trước khi bấm link.',
-    '2️⃣ Mua liền tay: Bấm link → Thêm vào giỏ hoặc Mua ngay và thanh toán luôn (tránh lướt sang Live hay Video khác trước khi chốt đơn).'
+    `👉 Mua tại đây: ${shortUrl}`,
+    '',
+    '👉 Số chính xác tính theo giá trị đơn sau khi sàn duyệt, xem trong mục Đơn (gõ đơn).',
+    '',
+    '📌 Nhớ: xoá giỏ trước, chờ 2–3 giây rồi bấm "Mua ngay".',
+    '❌ Không xem live hoặc video trước/sau khi bấm link. Mỗi đơn một link mới.',
+    '💬 Nhắn riêng cho bot: số dư • rút • thống kê • help'
   );
   return lines.join('\n');
 }

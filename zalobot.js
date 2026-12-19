@@ -81,7 +81,8 @@ async function processUpdate(body, deps) {
   } else if (urls.length === 0) {
     replies = ['Anh/chị dán link sản phẩm Shopee kèm @bot giúp em, em trả link hoàn tiền ngay trong nhóm ạ.'];
   } else {
-    replies = await telegram.buildLinkReplies(urls.slice(0, 5), deps);
+    const senderName = String((msg.from && (msg.from.display_name || msg.from.name || msg.from.displayName)) || '').trim();
+    replies = await telegram.buildLinkReplies(urls.slice(0, 5), deps, { senderName });
     if (replies.length === 0) {
       replies = ['Mình chưa đổi được link này ạ. Link phải là link SẢN PHẨM trên Shopee hoặc TikTok Shop (bot không nhận link video). Bạn gửi lại link khác giúp mình nha!'];
     }
