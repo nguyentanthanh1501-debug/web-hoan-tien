@@ -738,13 +738,15 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
         <input id="odCode" required placeholder="Ví dụ: 261202RG9MMCP1">
         <label>Tổng tiền đơn (đ)</label>
         <input id="odTotal" required type="number" min="1000" step="1000" placeholder="Ví dụ: 500000">
+        <label>Link sản phẩm Shopee (để web tự tính tiền hoàn)</label>
+        <input id="odProductUrl" type="text" inputmode="url" placeholder="Dán link sản phẩm bạn đã mua">
         <label>Deal áp dụng (nếu có)</label>
         <select id="odDeal"><option value="">— Mua bằng link đổi / không dùng deal —</option>${dealOptions}</select>
         <p class="hint" id="odEstimate"></p>
         <div class="mt"><button class="btn block" type="submit">Gửi mã đơn</button></div>
       </form>
       <div id="odErr"></div>
-      <p class="hint">Tiền hoàn ước tính = tổng tiền × tỉ lệ HH của deal × ${factor.toFixed(3)} (bạn nhận 80% hoa hồng sau thuế + phí). Không chọn deal thì tiền hoàn sẽ được chốt sau khi admin đối chiếu báo cáo affiliate Shopee.</p>
+      <p class="hint">Dán link sản phẩm để web tự tra hoa hồng và tính tiền hoàn ước tính (bạn nhận 80% hoa hồng sau thuế + phí). Admin vẫn đối chiếu báo cáo affiliate Shopee trước khi duyệt.</p>
     </div>
     <div class="card"><h2>Đơn hàng của bạn</h2>
       <p class="muted">Đơn hàng của bạn sẽ hiển thị tại đây. Khi có đơn hoàn thành, Admin sẽ chủ động nhắn tin cho bạn để xem hoa hồng nhé.</p>
@@ -768,7 +770,7 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
     document.getElementById('odTotal').addEventListener('input', estCashback);
     document.getElementById('odDeal').addEventListener('change', estCashback);
     async function submitOrder(e){ e.preventDefault();
-      const r = await fetch('/api/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ order_code: document.getElementById('odCode').value, total: document.getElementById('odTotal').value, deal_id: document.getElementById('odDeal').value || null }) });
+      const r = await fetch('/api/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ order_code: document.getElementById('odCode').value, total: document.getElementById('odTotal').value, product_url: document.getElementById('odProductUrl').value, deal_id: document.getElementById('odDeal').value || null }) });
       const d = await r.json();
       if (!d.ok) { document.getElementById('odErr').innerHTML = '<div class="error">'+d.error+'</div>'; return false; }
       location.reload();
@@ -885,7 +887,7 @@ function adminPage(admin, settings) {
     const grossLine = o.gross_commission ? `<br><span class="muted">HH gốc ${fmtVND(o.gross_commission)}</span>` : '';
     const action =
       o.status === 'pending'
-        ? `<button class="btn small" onclick="decideOrder(${o.id}, true)">Duyệt đơn</button> <button class="btn small ghost" onclick="decideOrder(${o.id}, false)">Từ chối</button>`
+        ? `<button class="btn small" onclick="decideOrder(${o.id}, true, ${Number(o.cashback) || 0})">Duyệt đơn</button> <button class="btn small ghost" onclick="decideOrder(${o.id}, false)">Từ chối</button>`
         : ['holding', 'available', 'withdrawn'].includes(o.status)
           ? `<button class="btn small ghost" onclick="cancelOrder(${o.id})">Huỷ đơn</button>`
           : o.status === 'withdrawing' ? '<span class="muted">Đang chờ rút</span>' : '';
@@ -1005,7 +1007,14 @@ function adminPage(admin, settings) {
     const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) });
     return r.json();
   }
-  async function decideOrder(id, approve){
+  async function decideOrder(id, approve, estimatedCashback){
+    if (approve && estimatedCashback > 0) {
+      if (!confirm('Duyệt đơn với tiền hoàn tự tính ' + estimatedCashback.toLocaleString('vi-VN') + 'đ?')) return;
+      const d = await postJson('/api/admin/decide-order', { id, approve: true });
+      if (!d.ok) return alert(d.error);
+      location.reload();
+      return;
+    }
     if (approve) {
       const grossStr = prompt('Nhập hoa hồng gốc từ sàn (đ) — xem báo cáo affiliate Shopee:');
       if (grossStr === null) return;

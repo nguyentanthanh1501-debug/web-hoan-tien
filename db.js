@@ -187,6 +187,7 @@ async function init() {
   const MIGRATIONS = [
     'ALTER TABLE deals ADD COLUMN IF NOT EXISTS price BIGINT',
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS gross_commission BIGINT',
+    'ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_url TEXT',
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS rate_share NUMERIC',
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS rate_tax NUMERIC',
     'ALTER TABLE orders ADD COLUMN IF NOT EXISTS rate_fee NUMERIC',

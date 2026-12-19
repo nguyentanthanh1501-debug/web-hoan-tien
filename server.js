@@ -670,10 +670,23 @@ app.post('/api/orders', auth.requireAuth, asyncHandler(async (req, res) => {
       };
     }
   }
+  const productUrl = String(req.body.product_url || '').trim();
+  let grossEstimate = null;
+  if (productUrl) {
+    try {
+      const conv = await shopee.convertShopeeLink(productUrl, s.affiliate_id || 'an_17332580339');
+      const info = await telegram.fetchProductData(conv.resolved_url);
+      if (info && info.commission) {
+        const price = Number(info.price) || 0;
+        grossEstimate = Math.round(Number(info.commission) * (price > 0 ? total / price : 1));
+        estimate = { amount: settings.calcCustomerCashback(grossEstimate, s), ratePct: null };
+      }
+    } catch { /* keep manual approval path */ }
+  }
   const order = await db.one(
-    `INSERT INTO orders (user_id, order_code, total, cashback, deal_id)
-     VALUES ($1, $2, $3, 0, $4) RETURNING *`,
-    [req.user.id, orderCode, total, dealId]
+    `INSERT INTO orders (user_id, order_code, total, cashback, deal_id, product_url, gross_commission)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+    [req.user.id, orderCode, total, estimate ? estimate.amount : 0, dealId, productUrl || null, grossEstimate]
   );
   res.json({
     ok: true,
@@ -833,6 +846,9 @@ app.post('/api/admin/decide-order', auth.requireAdmin, asyncHandler(async (req, 
       // Normal path: gross commission from the Shopee affiliate report.
       // Customer cashback = gross x (1 - tax) x (1 - fee) x customer_share.
       grossVal = Math.floor(gross);
+      cashback = settings.calcCustomerCashback(grossVal, s);
+    } else if (order.gross_commission && Number(order.gross_commission) > 0) {
+      grossVal = Math.floor(Number(order.gross_commission));
       cashback = settings.calcCustomerCashback(grossVal, s);
     } else if (Number.isFinite(cbOverride) && cbOverride > 0) {
       // Fallback: admin sets the customer cashback directly.

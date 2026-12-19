@@ -372,4 +372,5 @@ module.exports = {
   extractTikTokProductId,
   buildTikTokAffiliateLink,
   buildTikTokReply,
+  fetchProductData,
 };
