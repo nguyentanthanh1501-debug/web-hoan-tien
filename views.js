@@ -48,8 +48,9 @@ const CSS = `
 body{font-family:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:linear-gradient(180deg,#d6c2fb 0%,#c4b5fd 55%,#b3a1f7 100%);background-attachment:fixed;color:var(--ink);line-height:1.55}
 a{color:var(--purple);text-decoration:none}
 .container{max-width:960px;margin:0 auto;padding:0 16px}
-.app{display:flex;min-height:100vh}
-.sidebar{width:248px;flex-shrink:0;background:#fff;border-right:1px solid var(--line);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:18px 14px;z-index:30;box-shadow:4px 0 24px rgba(46,16,101,.10)}
+.app{display:block;min-height:100vh}
+.sidebar{width:min(84vw,320px);background:#fff;border-right:1px solid var(--line);position:fixed;left:0;top:0;height:100dvh;transform:translateX(-105%);transition:transform .25s ease;display:flex;flex-direction:column;padding:18px 14px;z-index:60;box-shadow:4px 0 24px rgba(46,16,101,.10);overflow-y:auto}
+.sidebar.open{transform:translateX(0)}
 .logo{font-weight:800;font-size:17px;color:var(--dark);line-height:1.25;display:flex;align-items:center;gap:8px}
 .logo svg{flex-shrink:0}
 .logo span{color:var(--purple)}
@@ -58,7 +59,7 @@ a{color:var(--purple);text-decoration:none}
 .snav a:hover{background:#f3e8ff}
 .snav a.on{background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff;box-shadow:0 4px 14px rgba(109,40,217,.35)}
 .side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
-.menu-btn{display:none}.menu-overlay{display:none}.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.menu-btn{display:flex;align-items:center;gap:10px;width:100%;position:sticky;top:0;z-index:40;background:#fff;border:none;border-bottom:1px solid var(--line);padding:12px 16px;font:inherit;font-weight:800;color:var(--dark);cursor:pointer;text-align:left}.menu-btn .burger{font-size:24px;line-height:1;color:var(--purple)}.menu-overlay{display:block;position:fixed;inset:0;background:rgba(23,17,46,.45);z-index:50;opacity:0;pointer-events:none;transition:opacity .25s ease}.menu-overlay.open{opacity:1;pointer-events:auto}.main{flex:1;min-width:0;display:flex;flex-direction:column}
 .hero{background:radial-gradient(640px 220px at 50% -8%,rgba(251,191,36,.38),transparent 62%),linear-gradient(135deg,#3b0764 0%,#4c1d95 48%,#6d28d9 100%);padding:0 0 38px;text-align:center}
 .hero h1{font-size:44px;line-height:1.2;color:#fff;font-weight:800;letter-spacing:-.5px;margin-bottom:12px;text-shadow:0 2px 18px rgba(0,0,0,.25)}
 .hero p{color:rgba(255,255,255,.88);max-width:620px;margin:0 auto 20px;font-size:16px}
