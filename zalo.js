@@ -200,7 +200,7 @@ async function exchangeCode(appId, appSecret, code) {
 
 async function getProfile(accessToken) {
   const u = new URL(PROFILE_URL);
-  u.searchParams.set('fields', 'id,name,picture');
+  u.searchParams.set('fields', 'id');
   const res = await fetchWithRetry(u.toString(), { headers: { access_token: accessToken } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.id) {
