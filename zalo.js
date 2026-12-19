@@ -200,9 +200,8 @@ async function exchangeCode(appId, appSecret, code) {
 
 async function getProfile(accessToken) {
   const u = new URL(PROFILE_URL);
-  u.searchParams.set('access_token', accessToken);
   u.searchParams.set('fields', 'id,name,picture');
-  const res = await fetchWithRetry(u.toString(), {});
+  const res = await fetchWithRetry(u.toString(), { headers: { access_token: accessToken } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.id) {
     throw new Error('Không đọc được thông tin tài khoản Zalo.');
