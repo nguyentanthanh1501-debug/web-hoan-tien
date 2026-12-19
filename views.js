@@ -15,7 +15,7 @@ function fmtVND(n) {
 function fmtDate(d) {
   if (!d) return '';
   const dt = new Date(d);
-  return dt.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return dt.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Saigon' });
 }
 
 // Commission factor from settings: (1 - tax) x (1 - fee) x customer_share.
