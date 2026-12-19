@@ -91,7 +91,7 @@ a{color:var(--purple);text-decoration:none}
 .btn-gold{background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--deepest);box-shadow:0 8px 20px rgba(245,158,11,.45)}
 .btn-gold:hover{box-shadow:0 12px 26px rgba(245,158,11,.55)}
 .btn.ghost{background:#fff;color:var(--purple);border:1.5px solid var(--purple)}
-.btn.small{padding:8px 14px;font-size:13px;border-radius:9px}
+.btn.small{padding:5px 10px;font-size:12px;border-radius:8px;box-shadow:none}
 .btn.block{width:100%}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .card{background:#fff;border:1px solid rgba(109,40,217,.12);border-radius:20px;padding:20px;margin:18px 0;box-shadow:0 10px 28px rgba(46,16,101,.12)}
