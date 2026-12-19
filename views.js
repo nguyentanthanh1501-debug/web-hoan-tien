@@ -551,10 +551,9 @@ function rulesPage({ settings, user }) {
   });
 }
 
-function authPage({ settings, tab = 'zalo', error = '', msg = '' }) {
-  const zaloReady = settings.zalo_oauth_ready;
+function authPage({ settings, tab = 'register', error = '', msg = '' }) {
+  if (tab === 'zalo') tab = 'register';
   const tabs = [
-    ['zalo', 'Bằng Zalo'],
     ['register', 'Đăng ký'],
     ['login', 'Đăng nhập'],
   ];
