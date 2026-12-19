@@ -749,7 +749,7 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
       : '<p class="muted">Bạn chưa gửi đơn nào.</p>';
     const videoUrl = settings.tutorial_video_url || '';
     section = `<div class="card"><h2>Gửi mã đơn hàng nhận hoàn tiền</h2>
-      <form onsubmit="return submitOrder(event)">
+      <form novalidate onsubmit="return submitOrder(event)">
         <label>Mã đơn hàng Shopee</label>
         <input id="odCode" required placeholder="Ví dụ: 261202RG9MMCP1">
         <label>Tổng tiền đơn (đ)</label>
