@@ -997,6 +997,16 @@ app.post('/api/admin/set-user-active', auth.requireAdmin, asyncHandler(async (re
   res.json({ ok: true });
 }));
 
+app.post('/api/admin/reset-user-password', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const id = Number(req.body.id);
+  const password = String(req.body.password || '');
+  if (password.length < 6) return apiError(res, 400, 'Mật khẩu mới tối thiểu 6 ký tự.');
+  const target = await db.one('SELECT * FROM users WHERE id = $1', [id]);
+  if (!target) return apiError(res, 404, 'Không tìm thấy thành viên này.');
+  await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [auth.hashPassword(password), id]);
+  res.json({ ok: true });
+}));
+
 app.get('/api/admin/settings', auth.requireAdmin, asyncHandler(async (req, res) => {
   const s = await settings.getPublicSettings();
   res.json({ ok: true, settings: s, callback_url: zalo.getCallbackUrl(req) });

@@ -901,7 +901,7 @@ function adminPage(admin, settings) {
     <td>${esc(u.phone || '—')}</td>
     <td>${fmtVND(u.pending + u.holding + u.matured)}</td>
     <td>${u.is_active ? 'Đang mở' : 'Đã khóa'}</td>
-    <td>${!u.is_admin ? `<button class="btn small ghost" onclick="setUserActive(${u.id}, ${u.is_active ? 'false' : 'true'})">${u.is_active ? 'Khóa' : 'Mở khóa'}</button>` : ''}</td>
+    <td><button class="btn small ghost" onclick="resetUserPassword(${u.id})">Đặt lại mật khẩu</button> ${!u.is_admin ? `<button class="btn small ghost" onclick="setUserActive(${u.id}, ${u.is_active ? 'false' : 'true'})">${u.is_active ? 'Khóa' : 'Mở khóa'}</button>` : ''}</td>
   </tr>`).join('');
 
   const callbackUrl = admin.callback_url || '';
@@ -1039,6 +1039,13 @@ function adminPage(admin, settings) {
     const d = await postJson('/api/admin/delete-deal', { id });
     if (!d.ok) return alert(d.error);
     location.reload();
+  }
+  async function resetUserPassword(id){
+    const password = prompt('Nhập mật khẩu mới cho thành viên này (tối thiểu 6 ký tự):');
+    if (!password) return;
+    const d = await postJson('/api/admin/reset-user-password', { id, password });
+    if (!d.ok) return alert(d.error);
+    alert('Đã đặt lại mật khẩu. Hãy gửi mật khẩu mới cho khách.');
   }
   async function setUserActive(id, active){
     const d = await postJson('/api/admin/set-user-active', { id, active });
