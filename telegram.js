@@ -41,6 +41,33 @@ function extractUrls(text) {
   return String(text || '').match(URL_RE) || [];
 }
 
+// Price + commission lookup (addlivetag Product Data API). Needs
+// ADDLIVETAG_API_KEY in Railway Variables; without it returns null and
+// the reply simply omits price/commission amounts.
+async function fetchProductData(resolvedUrl) {
+  const key = process.env.ADDLIVETAG_API_KEY || '';
+  if (!key) return null;
+  let itemId = '';
+  try {
+    const p = new URL(resolvedUrl).pathname;
+    const m = p.match(/-i\.\d+\.(\d+)/) || p.match(/\/product\/\d+\/(\d+)/);
+    if (m) itemId = m[1];
+  } catch { /* ignore */ }
+  if (!itemId) return null;
+  try {
+    const res = await httpFetch(
+      `https://data.addlivetag.com/product-data/product-data.php?item_id=${itemId}`,
+      { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(10000) }
+    );
+    const data = await res.json().catch(() => null);
+    const info = data && data.productInfo;
+    if (!info || !info.price) return null;
+    return info;
+  } catch {
+    return null;
+  }
+}
+
 function hostOf(urlStr) {
   try { return new URL(urlStr).hostname.toLowerCase(); } catch { return ''; }
 }
@@ -254,7 +281,20 @@ async function buildLinkReplies(urls, deps, context = {}) {
             estimate = { amount: null, ratePct: Number((rate * factor).toFixed(1)) };
           }
         }
-        const short = await deps.getOrCreateShortLink(conv.affiliate_url, title);
+        let price = deal && deal.price ? Number(deal.price) : null;
+        let productTitle = title;
+        if (!price) {
+          const info = await fetchProductData(conv.resolved_url);
+          if (info) {
+            price = Number(info.price) || null;
+            if (info.productName) productTitle = info.productName;
+            if (info.commission) {
+              const share = Number(s.customer_share ?? 80) / 100;
+              estimate = { amount: Math.round(Number(info.commission) * share), ratePct: null };
+            }
+          }
+        }
+        const short = await deps.getOrCreateShortLink(conv.affiliate_url, productTitle);
         const shortUrl = deps.origin() + '/s/' + short.code;
         let hadOtherAffiliate = false;
         try {
@@ -263,12 +303,12 @@ async function buildLinkReplies(urls, deps, context = {}) {
           hadOtherAffiliate = !!src && src !== affiliateId;
         } catch { /* ignore */ }
         out.push(deps.buildBotReply({
-          title,
+          title: productTitle,
           shortUrl,
           estimate,
           senderName: context.senderName || '',
           hadOtherAffiliate,
-          price: deal && deal.price ? Number(deal.price) : null,
+          price,
         }));
       } else if (isTikTokHostName(hostOf(resolved))) {
         // TikTok Shop: rebuild Nguyễn's affiliate link from the product
