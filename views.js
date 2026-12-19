@@ -924,7 +924,7 @@ function adminPage(admin, settings) {
     const grossLine = o.gross_commission ? `<br><span class="muted">HH gốc ${fmtVND(o.gross_commission)}</span>` : '';
     const action =
       o.status === 'pending'
-        ? `<button class="btn small" onclick="decideOrder(${o.id}, true, ${Number(o.cashback) || 0})">Duyệt đơn</button> <button class="btn small ghost" onclick="addOrderLink(${o.id})">Thêm link tính hoàn</button> <button class="btn small ghost" onclick="decideOrder(${o.id}, false)">Từ chối</button>`
+        ? `<button class="btn small" onclick="decideOrder(${o.id}, true, ${Number(o.cashback) || 0})">Duyệt đơn</button> <button class="btn small ghost" onclick="decideOrder(${o.id}, false)">Từ chối</button>`
         : ['holding', 'available', 'withdrawn'].includes(o.status)
           ? `<button class="btn small ghost" onclick="cancelOrder(${o.id})">Huỷ đơn</button>`
           : o.status === 'withdrawing' ? '<span class="muted">Đang chờ rút</span>' : '';
