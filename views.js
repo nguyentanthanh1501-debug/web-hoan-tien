@@ -58,7 +58,7 @@ a{color:var(--purple);text-decoration:none}
 .snav a:hover{background:#f3e8ff}
 .snav a.on{background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff;box-shadow:0 4px 14px rgba(109,40,217,.35)}
 .side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
-.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.menu-btn{display:none}.menu-overlay{display:none}.main{flex:1;min-width:0;display:flex;flex-direction:column}
 .hero{background:radial-gradient(640px 220px at 50% -8%,rgba(251,191,36,.38),transparent 62%),linear-gradient(135deg,#3b0764 0%,#4c1d95 48%,#6d28d9 100%);padding:46px 0 38px;text-align:center}
 .hero h1{font-size:44px;line-height:1.2;color:#fff;font-weight:800;letter-spacing:-.5px;margin-bottom:12px;text-shadow:0 2px 18px rgba(0,0,0,.25)}
 .hero p{color:rgba(255,255,255,.88);max-width:620px;margin:0 auto 20px;font-size:16px}
@@ -160,12 +160,17 @@ details summary{cursor:pointer;font-weight:700;font-size:15px}
 details p{margin-top:8px}
 @media(max-width:860px){
   .app{flex-direction:column}
-  .sidebar{width:100%;height:auto;position:sticky;top:0;flex-direction:row;align-items:center;gap:10px;padding:10px 12px;border-right:none;border-bottom:1px solid var(--line);overflow-x:auto}
-  .sidebar .logo{font-size:16px;white-space:nowrap}
-  .snav{flex-direction:row;margin-top:0;flex:1;overflow-x:auto}
-  .snav a{white-space:nowrap;padding:8px 10px}
-  .side-foot{margin:0 0 0 auto;padding:0;border:none;white-space:nowrap}
-  .side-foot .hint{display:none}
+  .menu-btn{display:flex;align-items:center;gap:10px;width:100%;position:sticky;top:0;z-index:40;background:#fff;border:none;border-bottom:1px solid var(--line);padding:12px 16px;font:inherit;font-weight:800;color:var(--dark);cursor:pointer;text-align:left}
+  .menu-btn .burger{font-size:24px;line-height:1;color:var(--purple)}
+  .sidebar{width:min(84vw,320px);height:100dvh;position:fixed;left:0;top:0;transform:translateX(-105%);transition:transform .25s ease;z-index:60;overflow-y:auto}
+  .sidebar.open{transform:translateX(0)}
+  .menu-overlay{display:block;position:fixed;inset:0;background:rgba(23,17,46,.45);z-index:50;opacity:0;pointer-events:none;transition:opacity .25s ease}
+  .menu-overlay.open{opacity:1;pointer-events:auto}
+  .sidebar .logo{font-size:17px}
+  .snav{flex-direction:column;margin-top:18px}
+  .snav a{white-space:normal;padding:10px 12px}
+  .side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);white-space:normal}
+  .side-foot .hint{display:block}
   .hero h1{font-size:30px}
   .mascot svg{width:210px}
   .hero-steps{flex-direction:column}
@@ -207,7 +212,9 @@ function layout({ title, user, body, settings, active }) {
 <style>${CSS}</style></head>
 <body>
 <div class="app">
-<aside class="sidebar">
+<button class="menu-btn" id="menuBtn" type="button" aria-label="Mở menu"><span class="burger">☰</span> Hoàn Tiền <span style="color:var(--purple)">Mua Sắm Online</span></button>
+<div class="menu-overlay" id="menuOverlay"></div>
+<aside class="sidebar" id="sidebar">
 <a class="logo" href="/"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M5 9h16l-1.5 13a2 2 0 0 1-2 1.8h-9A2 2 0 0 1 6.5 22L5 9z" fill="#f59e0b" stroke="#b45309" stroke-width="1.4"/><path d="M9 9V7a4 4 0 0 1 8 0v2" fill="none" stroke="#6d28d9" stroke-width="2"/><text x="13" y="18.5" text-anchor="middle" font-size="9" font-weight="800" fill="#3b0764">₫</text></svg> Hoàn Tiền <span>Mua Sắm Online</span></a>
 <nav class="snav">${nav}</nav>
 <div class="side-foot">${sideFoot}</div>
@@ -217,6 +224,9 @@ ${body}
 <footer><div class="container">Hoàn Tiền Mua Sắm Online — Mua sắm qua link hoàn tiền, nhận lại tiền thật vào ví.<br>Mua sắm online như thường, gửi mã đơn để nhận hoàn tiền.<br><a href="/quy-dinh">Sổ tay hoàn tiền — quy định vận hành</a></div></footer>
 </div>
 </div>
+<script>
+(function(){var b=document.getElementById('menuBtn'),s=document.getElementById('sidebar'),o=document.getElementById('menuOverlay');if(!b||!s||!o)return;function close(){s.classList.remove('open');o.classList.remove('open')}b.addEventListener('click',function(){s.classList.add('open');o.classList.add('open')});o.addEventListener('click',close);s.querySelectorAll('a').forEach(function(a){a.addEventListener('click',close)});})();
+</script>
 </body></html>`;
 }
 
