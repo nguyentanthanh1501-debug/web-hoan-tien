@@ -1066,6 +1066,17 @@ async function main() {
     }
   }
   if (lastErr) throw lastErr;
+  if (process.env.ADMIN_RESET_PHONE && process.env.ADMIN_RESET_PASSWORD) {
+    const phone = process.env.ADMIN_RESET_PHONE.trim();
+    const hash = auth.hashPassword(process.env.ADMIN_RESET_PASSWORD);
+    const existing = await db.one('SELECT id FROM users WHERE phone = $1', [phone]);
+    if (existing) {
+      await db.query('UPDATE users SET password_hash = $1, is_admin = TRUE, is_active = TRUE WHERE id = $2', [hash, existing.id]);
+    } else {
+      await db.query('INSERT INTO users (name, phone, password_hash, is_admin) VALUES ($1, $2, $3, TRUE)', ['Admin', phone, hash]);
+    }
+    console.log('Đã đặt lại tài khoản admin từ biến môi trường.');
+  }
   await settings.sweep();
   setInterval(() => settings.sweep(), 5 * 60 * 1000);
   app.listen(PORT, () => {
