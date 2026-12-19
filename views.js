@@ -65,7 +65,12 @@ a{color:var(--purple);text-decoration:none}
 .mascot{line-height:0;margin-bottom:14px}
 .mascot svg{width:264px;max-width:78vw;height:auto;filter:drop-shadow(0 10px 22px rgba(0,0,0,.30))}
 .hero-conv{text-align:left;max-width:640px;margin:0 auto}
-.hero-conv .card{margin:18px 0 0;box-shadow:0 18px 44px rgba(20,4,54,.45);border-radius:20px;border-top:4px solid var(--gold2)}
+.hero-conv .card{margin:18px 0 0;box-shadow:0 18px 44px rgba(20,4,54,.45);border-radius:24px;border-top:5px solid var(--gold2);padding:26px}
+.hero-conv .card p{color:var(--muted);max-width:none;margin:0 0 8px;font-size:14.5px}
+.hero-conv .card h2{font-size:23px;margin-bottom:8px}
+.hero-conv label{color:var(--dark);font-size:14px;margin-top:16px}
+.hero-conv input{padding:14px;border-radius:14px;background:#faf9ff}
+.hero-conv .btn{padding:15px;font-size:16px;border-radius:14px}
 .hero-steps{display:flex;gap:12px;max-width:640px;margin:18px auto 0;text-align:left}
 .hstep{flex:1;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:16px;padding:14px}
 .hstep .n{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--gold2),var(--gold));color:var(--deepest);font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-bottom:6px;font-size:14px}
@@ -233,8 +238,8 @@ ${body}
 function converterBox(settings) {
   return `<div class="card">
   <h2>Công cụ đổi link hoàn tiền</h2>
-  <p class="muted">Dán link Shopee vào đây, nhận link hoàn tiền ngay. Cách nhanh nhất: dán link vào <a href="https://t.me/+fdAdAMOrDDY2N2E1">nhóm Telegram</a>, bot trả link hoàn tiền ngay — web này để theo dõi đơn, ví và rút tiền.</p>
-  <p class="hint">Hỗ trợ Shopee (đầy đủ) và TikTok Shop (qua nhóm Telegram); Lazada đang được bổ sung.</p>
+  <p class="muted">Dán link sản phẩm Shopee vào ô dưới, bấm nút vàng để nhận link mua có hoàn tiền. Voucher và freeship vẫn dùng bình thường.</p>
+  <p class="hint">Hoặc vào <a href="https://zalo.me/g/r9dz5bqoywsvgjkkfmy6">nhóm Zalo Hoàn Tiền Mua Sắm Online</a>, dán link và @Bot Hoàn Tiền Mua Sắm Online để bot trả link.</p>
   <form id="convForm">
     <label for="shopeeLink">Link sản phẩm Shopee</label>
     <input id="shopeeLink" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://shopee.vn/... hoặc link rút gọn s.shopee.vn/..." required>
