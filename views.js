@@ -122,7 +122,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--purple);
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
 .tabs a{padding:9px 14px;border-radius:99px;border:1.5px solid var(--line);background:#fff;font-size:14px;color:var(--ink)}
 .tabs a.on{background:linear-gradient(135deg,#5b21b6,var(--purple));color:#fff;border-color:var(--purple);box-shadow:0 4px 12px rgba(109,40,217,.35)}
-table{width:100%;border-collapse:collapse;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
 th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{color:var(--muted);font-size:12.5px;text-transform:uppercase}
 .badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:700}
