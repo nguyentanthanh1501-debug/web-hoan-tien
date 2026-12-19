@@ -120,6 +120,7 @@ function status() {
   return {
     token_set: !!(process.env.ZALO_BOT_TOKEN || '').trim(),
     secret_set: !!(process.env.ZALO_WEBHOOK_SECRET || '').trim(),
+    addlivetag_key_set: !!(process.env.ADDLIVETAG_API_KEY || '').trim(),
     last_event: lastEvent,
   };
 }
