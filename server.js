@@ -257,7 +257,7 @@ function productTitleFromUrl(urlStr) {
     try { decoded = decodeURIComponent(seg); } catch { /* keep raw slug */ }
     const slug = decoded.split('-i.')[0].replace(/[-_]+/g, ' ').trim();
     if (!slug) return 'Sản phẩm Shopee';
-    return slug.replace(/\b\w/g, (c) => c.toUpperCase());
+    return slug;
   } catch {
     return 'Sản phẩm Shopee';
   }
