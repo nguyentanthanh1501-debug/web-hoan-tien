@@ -21,6 +21,7 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use('/avatars', express.static(AVATARS_DIR, { maxAge: '7d' }));
+app.use('/seasonal', express.static(path.join(__dirname, 'public', 'seasonal'), { maxAge: '7d' }));
 
 function parseCookies(req) {
   const out = {};
