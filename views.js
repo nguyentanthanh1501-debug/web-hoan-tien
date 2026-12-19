@@ -906,7 +906,7 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
     user,
     settings,
     body: `<main class="container">
-    <div class="card"><div class="row">${user.avatar_url ? `<img class="avatar" src="${esc(user.avatar_url)}" alt="">` : ''}<div><b>Xin chào ${esc(user.name)}</b><br><span class="muted">${user.phone ? esc(user.phone) : 'Chưa có số điện thoại'}</span></div></div></div>
+    <div class="card" style="padding:12px 16px;margin:10px 0"><div class="row">${user.avatar_url ? `<img class="avatar" src="${esc(user.avatar_url)}" alt="">` : ''}<div><b>Xin chào ${esc(user.name)}</b><br><span class="muted">${user.phone ? esc(user.phone) : 'Chưa có số điện thoại'}</span></div></div></div>
     ${walletStrip(wallet, settings)}
     <div class="card"><div class="handbook"><span>📒 <b>Sổ tay hoàn tiền</b></span><span class="pill">Bạn nhận: ${Number(settings.customer_share || 80)}%</span><span class="pill">Rút từ: ${fmtVND(Number(settings.min_withdrawal || 20000))}</span><span class="pill">Sàn hỗ trợ: Shopee · TikTok Shop · Lazada (sắp có)</span><a href="/quy-dinh">Xem đầy đủ →</a></div></div>
     <div class="tabs">${tabsHtml}</div>
