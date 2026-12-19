@@ -22,6 +22,8 @@ async function getSettings() {
   const rows = await db.all('SELECT key, value FROM settings');
   const out = {};
   for (const r of rows) out[r.key] = r.value;
+  if (process.env.ZALO_APP_ID) out.zalo_app_id = process.env.ZALO_APP_ID.trim();
+  if (process.env.ZALO_APP_SECRET) out.zalo_app_secret = process.env.ZALO_APP_SECRET.trim();
   return out;
 }
 
