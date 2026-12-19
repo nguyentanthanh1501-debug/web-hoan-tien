@@ -670,6 +670,8 @@ app.post('/api/orders', auth.requireAuth, asyncHandler(async (req, res) => {
   if (!Number.isFinite(total) || total < 1000) {
     return apiError(res, 400, 'Tổng tiền đơn chưa đúng (tối thiểu 1.000đ).');
   }
+  const dup = await db.one('SELECT id FROM orders WHERE UPPER(order_code) = $1', [orderCode]);
+  if (dup) return apiError(res, 400, 'Mã đơn hàng này đã được gửi rồi, bạn kiểm tra lại nhé.');
   const s = await settings.getSettings();
   // No fixed cashback rate: the customer cashback is only known once the
   // admin enters the gross commission from the Shopee affiliate report.
