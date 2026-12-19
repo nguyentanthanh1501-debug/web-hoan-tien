@@ -644,6 +644,25 @@ app.get('/api/orders', auth.requireAuth, asyncHandler(async (req, res) => {
   res.json({ ok: true, orders });
 }));
 
+app.post('/api/estimate-cashback', auth.requireAuth, asyncHandler(async (req, res) => {
+  const productUrl = String(req.body.product_url || '').trim();
+  const total = Math.floor(Number(req.body.total));
+  if (!productUrl || !Number.isFinite(total) || total < 1000) {
+    return res.json({ ok: true, cashback: null });
+  }
+  const s = await settings.getSettings();
+  try {
+    const conv = await shopee.convertShopeeLink(productUrl, s.affiliate_id || 'an_17332580339');
+    const info = await telegram.fetchProductData(conv.resolved_url);
+    if (!info || !info.commission) return res.json({ ok: true, cashback: null });
+    const price = Number(info.price) || 0;
+    const gross = Math.round(Number(info.commission) * (price > 0 ? total / price : 1));
+    return res.json({ ok: true, cashback: settings.calcCustomerCashback(gross, s), gross_commission: gross });
+  } catch {
+    return res.json({ ok: true, cashback: null });
+  }
+}));
+
 app.post('/api/orders', auth.requireAuth, asyncHandler(async (req, res) => {
   const orderCode = String(req.body.order_code || '').trim().toUpperCase();
   const total = Math.floor(Number(req.body.total));

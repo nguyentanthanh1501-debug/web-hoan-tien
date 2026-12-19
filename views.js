@@ -755,8 +755,24 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
       <div class="mt">${ordersHtml}</div>
     </div>
     <script>
-    function estCashback(){ document.getElementById('odEstimate').textContent = 'Dán link sản phẩm, web sẽ tự tính tiền hoàn khi gửi đơn.'; }
+    let estTimer = null;
+    function estCashback(){
+      clearTimeout(estTimer);
+      const total = Number(document.getElementById('odTotal').value || 0);
+      const url = document.getElementById('odProductUrl').value.trim();
+      const el = document.getElementById('odEstimate');
+      if (!url || total < 1000) { el.textContent = 'Nhập tổng tiền và dán link sản phẩm để xem tiền hoàn ước tính.'; return; }
+      el.textContent = 'Đang tính tiền hoàn ước tính…';
+      estTimer = setTimeout(async () => {
+        try {
+          const r = await fetch('/api/estimate-cashback', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ product_url: url, total }) });
+          const d = await r.json();
+          el.textContent = d.cashback ? '💰 Tiền hoàn ước tính: ~' + d.cashback.toLocaleString('vi-VN') + 'đ (bạn nhận 80% hoa hồng sau thuế + phí)' : 'Chưa tính được hoa hồng của sản phẩm này, admin sẽ đối chiếu và duyệt số tiền hoàn thực tế.';
+        } catch { el.textContent = 'Chưa tính được lúc này, admin sẽ đối chiếu và duyệt số tiền hoàn thực tế.'; }
+      }, 600);
+    }
     document.getElementById('odTotal').addEventListener('input', estCashback);
+    document.getElementById('odProductUrl').addEventListener('input', estCashback);
     
     async function submitOrder(e){ e.preventDefault();
       const r = await fetch('/api/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ order_code: document.getElementById('odCode').value, total: document.getElementById('odTotal').value, product_url: document.getElementById('odProductUrl').value }) });
