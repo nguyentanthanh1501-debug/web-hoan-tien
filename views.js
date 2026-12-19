@@ -740,8 +740,6 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
         <input id="odTotal" required type="number" min="1000" step="1000" placeholder="Ví dụ: 500000">
         <label>Link sản phẩm Shopee (để web tự tính tiền hoàn)</label>
         <input id="odProductUrl" type="text" inputmode="url" placeholder="Dán link sản phẩm bạn đã mua">
-        <label>Deal áp dụng (nếu có)</label>
-        <select id="odDeal"><option value="">— Mua bằng link đổi / không dùng deal —</option>${dealOptions}</select>
         <p class="hint" id="odEstimate"></p>
         <div class="mt"><button class="btn block" type="submit">Gửi mã đơn</button></div>
       </form>
@@ -757,20 +755,11 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
       <div class="mt">${ordersHtml}</div>
     </div>
     <script>
-    function estCashback(){
-      const total = Number(document.getElementById('odTotal').value || 0);
-      const sel = document.getElementById('odDeal');
-      const txt = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
-      const m = txt.match(/HH ([0-9.]+)%/);
-      if (!m || total <= 0) { document.getElementById('odEstimate').textContent = 'Tiền hoàn sẽ được chốt sau khi admin đối chiếu báo cáo affiliate Shopee.'; return; }
-      const rate = Number(m[1]);
-      const est = Math.round(total * rate / 100 * ${factor});
-      document.getElementById('odEstimate').textContent = 'Tiền hoàn ước tính: ~' + est.toLocaleString('vi-VN') + 'đ (HH ' + rate + '% × ${factor.toFixed(3)})';
-    }
+    function estCashback(){ document.getElementById('odEstimate').textContent = 'Dán link sản phẩm, web sẽ tự tính tiền hoàn khi gửi đơn.'; }
     document.getElementById('odTotal').addEventListener('input', estCashback);
-    document.getElementById('odDeal').addEventListener('change', estCashback);
+    
     async function submitOrder(e){ e.preventDefault();
-      const r = await fetch('/api/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ order_code: document.getElementById('odCode').value, total: document.getElementById('odTotal').value, product_url: document.getElementById('odProductUrl').value, deal_id: document.getElementById('odDeal').value || null }) });
+      const r = await fetch('/api/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ order_code: document.getElementById('odCode').value, total: document.getElementById('odTotal').value, product_url: document.getElementById('odProductUrl').value }) });
       const d = await r.json();
       if (!d.ok) { document.getElementById('odErr').innerHTML = '<div class="error">'+d.error+'</div>'; return false; }
       location.reload();
