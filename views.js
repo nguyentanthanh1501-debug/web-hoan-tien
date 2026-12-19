@@ -754,13 +754,12 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
         <input id="odCode" required placeholder="Ví dụ: 261202RG9MMCP1">
         <label>Tổng tiền đơn (đ)</label>
         <input id="odTotal" required type="number" min="1" step="1" placeholder="Ví dụ: 500000">
-        <label>Link sản phẩm Shopee (để web tự tính tiền hoàn)</label>
-        <input id="odProductUrl" type="text" inputmode="url" placeholder="Dán link sản phẩm bạn đã mua">
+        <input id="odProductUrl" type="hidden">
         <p class="hint" id="odEstimate"></p>
         <div class="mt"><button class="btn block" type="submit">Gửi mã đơn</button></div>
       </form>
       <div id="odErr"></div>
-      <p class="hint">Dán link sản phẩm để web tự tra hoa hồng và tính tiền hoàn ước tính (bạn nhận 80% hoa hồng sau thuế + phí). Admin vẫn đối chiếu báo cáo affiliate Shopee trước khi duyệt.</p>
+      <p class="hint">Web tự lấy link sản phẩm bạn đã đổi/mua trên web để tính tiền hoàn ước tính (bạn nhận 80% hoa hồng sau thuế + phí).</p>
     </div>
     <div class="card"><h2>Đơn hàng của bạn</h2>
       <p class="muted">Đơn hàng của bạn sẽ hiển thị tại đây. Khi có đơn hoàn thành, Admin sẽ chủ động nhắn tin cho bạn để xem hoa hồng nhé.</p>
