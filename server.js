@@ -253,7 +253,9 @@ function productTitleFromUrl(urlStr) {
   try {
     const u = new URL(urlStr);
     const seg = u.pathname.split('/').filter(Boolean).pop() || '';
-    const slug = seg.split('-i.')[0].replace(/[-_]+/g, ' ').trim();
+    let decoded = seg;
+    try { decoded = decodeURIComponent(seg); } catch { /* keep raw slug */ }
+    const slug = decoded.split('-i.')[0].replace(/[-_]+/g, ' ').trim();
     if (!slug) return 'Sản phẩm Shopee';
     return slug.replace(/\b\w/g, (c) => c.toUpperCase());
   } catch {
