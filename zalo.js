@@ -128,7 +128,6 @@ function postTokenRequest(appId, appSecret, code, lookup) {
   return new Promise((resolve, reject) => {
     const body = new URLSearchParams({
       app_id: appId,
-      app_secret: appSecret,
       code,
       // Zalo requires grant_type=authorization_code; without it the API
       // answers "Invalid grant type" (this was hidden behind the network
@@ -145,6 +144,7 @@ function postTokenRequest(appId, appSecret, code, lookup) {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           'Content-Length': Buffer.byteLength(body),
+          secret_key: appSecret,
         },
         timeout: 30000,
       },
