@@ -275,6 +275,7 @@ document.getElementById('convForm').addEventListener('submit', async (e) => {
       else { box.innerHTML = '<div class="error">' + escHtml(d.error) + '</div>'; }
       return;
     }
+    try { localStorage.setItem('lastProductUrl', url); if (priceRaw) localStorage.setItem('lastProductPrice', priceRaw); } catch (e) {}
     let estHtml = '';
     if (d.estimate && d.estimate.amount) {
       const src = d.estimate.priceSource === 'customer' ? 'tính theo giá bạn vừa nhập' : 'tính theo giá deal';
@@ -773,6 +774,13 @@ function accountPage({ user, settings, wallet, tab, orders, withdrawals, deals, 
     }
     document.getElementById('odTotal').addEventListener('input', estCashback);
     document.getElementById('odProductUrl').addEventListener('input', estCashback);
+    try {
+      const savedUrl = localStorage.getItem('lastProductUrl');
+      const savedPrice = localStorage.getItem('lastProductPrice');
+      if (savedUrl && !document.getElementById('odProductUrl').value) document.getElementById('odProductUrl').value = savedUrl;
+      if (savedPrice && !document.getElementById('odTotal').value) document.getElementById('odTotal').value = savedPrice;
+      if (savedUrl) estCashback();
+    } catch (e) {}
     
     async function submitOrder(e){ e.preventDefault();
       const r = await fetch('/api/orders', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ order_code: document.getElementById('odCode').value, total: document.getElementById('odTotal').value, product_url: document.getElementById('odProductUrl').value }) });
