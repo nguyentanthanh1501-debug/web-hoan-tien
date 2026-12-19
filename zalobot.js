@@ -121,6 +121,8 @@ function status() {
     token_set: !!(process.env.ZALO_BOT_TOKEN || '').trim(),
     secret_set: !!(process.env.ZALO_WEBHOOK_SECRET || '').trim(),
     addlivetag_key_set: !!(process.env.ADDLIVETAG_API_KEY || '').trim(),
+    zalo_app_id: (process.env.ZALO_APP_ID || '').trim() || null,
+    zalo_app_secret_len: (process.env.ZALO_APP_SECRET || '').trim().length,
     last_event: lastEvent,
   };
 }
