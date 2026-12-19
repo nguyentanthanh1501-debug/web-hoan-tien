@@ -882,6 +882,31 @@ app.post('/api/admin/decide-order', auth.requireAdmin, asyncHandler(async (req, 
   }
 }));
 
+// Admin adds the product link to a pending order (customer forgot it)
+// and the web recalculates the estimated cashback automatically.
+app.post('/api/admin/order-link', auth.requireAdmin, asyncHandler(async (req, res) => {
+  const id = Number(req.body.id);
+  const productUrl = String(req.body.product_url || '').trim();
+  if (!productUrl) return apiError(res, 400, 'Bạn dán link sản phẩm Shopee nhé.');
+  const order = await db.one('SELECT * FROM orders WHERE id = $1', [id]);
+  if (!order) return apiError(res, 404, 'Không tìm thấy đơn này.');
+  if (order.status !== 'pending') return apiError(res, 400, 'Đơn này đã được xử lý rồi.');
+  const s = await settings.getSettings();
+  const conv = await shopee.convertShopeeLink(productUrl, s.affiliate_id || 'an_17332580339');
+  const info = await telegram.fetchProductData(conv.resolved_url);
+  if (!info || !info.commission) {
+    return apiError(res, 400, 'Web chưa tra được hoa hồng của sản phẩm này. Anh kiểm tra lại link hoặc nhập hoa hồng gốc khi duyệt đơn nhé.');
+  }
+  const price = Number(info.price) || 0;
+  const gross = Math.round(Number(info.commission) * (price > 0 ? Number(order.total) / price : 1));
+  const cashback = settings.calcCustomerCashback(gross, s);
+  await db.query(
+    'UPDATE orders SET product_url = $2, gross_commission = $3, cashback = $4 WHERE id = $1',
+    [id, productUrl, gross, cashback]
+  );
+  res.json({ ok: true, gross_commission: gross, cashback });
+}));
+
 // Cancel an already approved/paid order (return / cancellation).
 // - pending/holding/available: just cancel, no debt (money never left).
 // - withdrawing: blocked — settle the pending withdrawal first.

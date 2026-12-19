@@ -887,7 +887,7 @@ function adminPage(admin, settings) {
     const grossLine = o.gross_commission ? `<br><span class="muted">HH gốc ${fmtVND(o.gross_commission)}</span>` : '';
     const action =
       o.status === 'pending'
-        ? `<button class="btn small" onclick="decideOrder(${o.id}, true, ${Number(o.cashback) || 0})">Duyệt đơn</button> <button class="btn small ghost" onclick="decideOrder(${o.id}, false)">Từ chối</button>`
+        ? `<button class="btn small" onclick="decideOrder(${o.id}, true, ${Number(o.cashback) || 0})">Duyệt đơn</button> <button class="btn small ghost" onclick="addOrderLink(${o.id})">Thêm link tính hoàn</button> <button class="btn small ghost" onclick="decideOrder(${o.id}, false)">Từ chối</button>`
         : ['holding', 'available', 'withdrawn'].includes(o.status)
           ? `<button class="btn small ghost" onclick="cancelOrder(${o.id})">Huỷ đơn</button>`
           : o.status === 'withdrawing' ? '<span class="muted">Đang chờ rút</span>' : '';
@@ -1037,6 +1037,14 @@ function adminPage(admin, settings) {
     const reason = prompt('Lý do từ chối đơn này:') || '';
     const d = await postJson('/api/admin/decide-order', { id, approve, reason });
     if (!d.ok) return alert(d.error);
+    location.reload();
+  }
+  async function addOrderLink(id){
+    const url = prompt('Dán link sản phẩm Shopee khách đã mua để web tự tính tiền hoàn:');
+    if (!url) return;
+    const d = await postJson('/api/admin/order-link', { id, product_url: url });
+    if (!d.ok) return alert(d.error);
+    alert('Web đã tự tính tiền hoàn: ' + d.cashback.toLocaleString('vi-VN') + 'đ');
     location.reload();
   }
   async function cancelOrder(id){
