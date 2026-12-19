@@ -59,11 +59,11 @@ a{color:var(--purple);text-decoration:none}
 .snav a.on{background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff;box-shadow:0 4px 14px rgba(109,40,217,.35)}
 .side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
 .menu-btn{display:none}.menu-overlay{display:none}.main{flex:1;min-width:0;display:flex;flex-direction:column}
-.hero{background:radial-gradient(640px 220px at 50% -8%,rgba(251,191,36,.38),transparent 62%),linear-gradient(135deg,#3b0764 0%,#4c1d95 48%,#6d28d9 100%);padding:46px 0 38px;text-align:center}
+.hero{background:radial-gradient(640px 220px at 50% -8%,rgba(251,191,36,.38),transparent 62%),linear-gradient(135deg,#3b0764 0%,#4c1d95 48%,#6d28d9 100%);padding:0 0 38px;text-align:center}
 .hero h1{font-size:44px;line-height:1.2;color:#fff;font-weight:800;letter-spacing:-.5px;margin-bottom:12px;text-shadow:0 2px 18px rgba(0,0,0,.25)}
 .hero p{color:rgba(255,255,255,.88);max-width:620px;margin:0 auto 20px;font-size:16px}
-.mascot{line-height:0;margin-bottom:14px}
-.mascot img{width:min(560px,92vw);height:auto;border-radius:24px;box-shadow:0 18px 44px rgba(20,4,54,.45)}
+.mascot{line-height:0;margin-bottom:26px}
+.mascot img{width:100%;height:min(58vh,620px);object-fit:cover;object-position:center 42%;display:block}
 .hero-conv{text-align:left;max-width:640px;margin:0 auto}
 .hero-conv .card{margin:18px 0 0;box-shadow:0 18px 44px rgba(20,4,54,.45);border-radius:24px;border-top:5px solid var(--gold2);padding:26px}
 .hero-conv .card p{color:var(--muted);max-width:none;margin:0 0 8px;font-size:14.5px}
@@ -177,7 +177,7 @@ details p{margin-top:8px}
   .side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);white-space:normal}
   .side-foot .hint{display:block}
   .hero h1{font-size:30px}
-  .mascot img{width:92vw}
+  .mascot img{height:42vh}
   .hero-steps{flex-direction:column}
   .infocards{grid-template-columns:1fr}
   .threecols{grid-template-columns:1fr}
@@ -394,8 +394,7 @@ function homePage({ settings, deals, user, wallet }) {
     user,
     settings,
     active: 'home',
-    body: `<section class="hero"><div class="container">
-  <div class="mascot"><img src="/seasonal/christmas.jpg" alt="Heo đất mua sắm mùa Giáng sinh"></div>
+    body: `<section class="hero"><div class="mascot"><img src="/seasonal/christmas.jpg" alt="Heo đất mua sắm mùa Giáng sinh"></div><div class="container">
   <h1>Đổi link, rinh hoàn tiền</h1>
   <p>Dán link Shopee, TikTok Shop vào đây — xem ngay tiền hoàn ước tính, tạo link mua hàng có theo dõi, tiền hoàn về ví thật. Bạn nhận lại ${share}% hoa hồng từ sàn, rút về ngân hàng / MoMo / ZaloPay từ ${fmtVND(minW)}.</p>
   <div class="hero-conv" id="doi-link">${converterBox(settings)}</div>
